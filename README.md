@@ -55,6 +55,7 @@ Bei einer neuen Version anpassen: `<meta name="app-version">` und `CHANGELOG` in
 
 | Version | Neu |
 |---|---|
+| 1.12.0 | Monatsbericht als Bild |
 | 1.11.1 | Import-Feld geleert |
 | 1.11.0 | Versionsnummern, „Was ist neu?“, Update-Hinweis |
 | 1.10.0 | Auslagen und Überzahlungen als Guthaben oder Spende |
