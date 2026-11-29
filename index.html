@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.12.1">
+<meta name="app-version" content="1.13.0">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -95,6 +95,13 @@ body.qb{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 #updBar{position:sticky;top:calc(68px + env(safe-area-inset-top));z-index:4;background:var(--or);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600}
 #updBar span{flex:1}#updBar button{background:#fff;color:var(--or);font-weight:700;min-height:36px}
 .vlog h3{font-size:15px;margin:10px 0 2px}.vlog ul{margin:0 0 6px;padding-left:18px;font-size:14px}.vlog .d{color:var(--mute);font-size:12px;font-weight:400}
+.switch{display:flex;align-items:center;gap:12px;margin:10px 0;color:var(--ink);font-size:15px;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .sl{position:relative;width:50px;height:30px;border-radius:15px;background:var(--line);flex:none;transition:background .2s}
+.switch .sl::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+.switch input:checked+.sl{background:var(--ok)}.switch input:checked+.sl::after{transform:translateX(20px)}
+.switch input:focus-visible+.sl{outline:2px solid var(--navy);outline-offset:2px}
+.switch input:disabled+.sl{opacity:.4}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
@@ -280,6 +287,12 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
       <button class="sec" id="jsonBtn">Backup (JSON)</button>
     </div>
     <p class="hint">Alles wird auch lokal auf dem Gerät gespeichert, Eintragen geht also offline. Beim nächsten Sync wird zusammengeführt.</p>
+  </div>
+  <div class="card">
+    <h2>Verzugszinsen</h2>
+    <label class="switch"><input type="checkbox" id="zinsOn"><span class="sl"></span><span>Verzugszinsen automatisch eintragen</span></label>
+    <label class="switch"><input type="checkbox" id="zinsUeb"><span class="sl"></span><span>Auch auf Überträge (alter Stand)</span></label>
+    <p class="hint" style="margin-bottom:0">Nach §9: Sobald der Monatsbericht erstellt wird (<b>Bild, PDF, Text oder Teilen</b>), gilt der Stand als bekanntgegeben – ab dann hat jeder 5 Tage Zeit. Ist danach noch etwas offen, trägt die App einmalig 15 % darauf ein: aufgerundet auf volle Euro, keine Zinsen auf Zinsen. Gilt für alle Geräte.</p>
   </div>
   <div class="card">
     <h2>Saison</h2>
@@ -677,11 +690,12 @@ function renderRep(){
   const act=r.rows.filter(x=>x.neuSum||x.paidM||x.openEnd||x.kisten).sort((a,b)=>b.openEnd-a.openEnd||a.p.name.localeCompare(b.p.name,"de"));
   $("#repBody").innerHTML=`
   <div class="card"><h2>${esc(monName(cur))}</h2>
+    ${announced()[cur]?`<p class="hint" style="margin-top:-4px">Bekanntgegeben am ${new Date(announced()[cur]+"T12:00").toLocaleDateString("de-DE")} · Zahlungsfrist bis ${new Date(deadlineOf(cur)+"T12:00").toLocaleDateString("de-DE")}</p>`:`<p class="hint" style="margin-top:-4px">Noch nicht bekanntgegeben – Bild, PDF oder Text erstellen startet die 5-Tage-Frist.</p>`}
     <table>
       <tr><td>Neue Strafen im Monat</td><td class="n">${eur(r.neu)}</td></tr>
       <tr><td>Eingezahlt im Monat</td><td class="n paid">${eur(r.paid)}</td></tr>
       <tr><td><b>Offen zum Monatsende</b></td><td class="n open"><b>${eur(r.open)}</b></td></tr>
-      ${r.overdue?`<tr><td>davon aus Vormonaten (Verzugszinsen 15 %)</td><td class="n">${eur(r.overdue)}</td></tr>`:""}
+      ${r.overdue?`<tr><td>davon aus Vormonaten${zinsOn()?"":" (Verzugszinsen 15 %)"}</td><td class="n">${eur(r.overdue)}</td></tr>`:""}
       ${r.spendenM?`<tr><td>Spenden im Monat</td><td class="n credit">${eur(r.spendenM)}</td></tr>`:""}
       ${r.auslagenM?`<tr><td>Auslagen als Guthaben</td><td class="n">${eur(r.auslagenM)}</td></tr>`:""}
       ${r.ausgezahltM?`<tr><td>Guthaben ausgezahlt</td><td class="n">${eur(r.ausgezahltM)}</td></tr>`:""}
@@ -689,7 +703,7 @@ function renderRep(){
     </table></div>
   <div class="card"><h2>Pro Spieler</h2>
     <table class="stack"><thead><tr><td>Spieler</td><td class="n">Neu</td><td class="n">Bezahlt</td><td class="n">Offen</td></tr></thead>
-    ${act.map(x=>`<tr><td>${esc(x.p.name)}${x.kisten?` <span class="hint">+ ${x.kisten} Kiste${x.kisten>1?"n":""}</span>`:""}${x.overdue?`<br><span class="hint">Zinsen fällig: ${eur(Math.round(x.overdue*15)/100)}</span>`:""}</td><td class="n">${eur(x.neuSum)}</td><td class="n">${eur(x.paidM)}</td><td class="n ${x.openEnd?"open":""}">${eur(x.openEnd)}</td></tr>`).join("")||`<tr><td class="hint">Keine Bewegungen.</td></tr>`}
+    ${act.map(x=>`<tr><td>${esc(x.p.name)}${x.kisten?` <span class="hint">+ ${x.kisten} Kiste${x.kisten>1?"n":""}</span>`:""}${x.overdue&&!zinsOn()?`<br><span class="hint">Zinsen fällig: ${eur(Math.round(x.overdue*15)/100)}</span>`:""}</td><td class="n">${eur(x.neuSum)}</td><td class="n">${eur(x.paidM)}</td><td class="n ${x.openEnd?"open":""}">${eur(x.openEnd)}</td></tr>`).join("")||`<tr><td class="hint">Keine Bewegungen.</td></tr>`}
     </table></div>
   ${r.cats.length?`<div class="card"><h2>Nach Kategorie</h2><table>${r.cats.map(x=>`<tr><td>${esc(x.c.name)} <span class="hint">(${x.n}×)</span></td><td class="n">${eur(x.sum)}</td></tr>`).join("")}</table></div>`:""}
   ${r.top.length?`<div class="card"><h2>Häufigste Strafen</h2><table>${r.top.map(([l,n])=>`<tr><td>${esc(l)}</td><td class="n">${n}×</td></tr>`).join("")}</table></div>`:""}`;
@@ -697,11 +711,11 @@ function renderRep(){
 function reportText(){
   const r=report($("#repMonth").value||today().slice(0,7));
   const lines=r.rows.filter(x=>x.openEnd>0).sort((a,b)=>b.openEnd-a.openEnd).map(x=>`• ${x.p.name}: ${eur(x.openEnd)}`);
-  return `Strafenkasse – ${monName(r.m)}\n\nNeue Strafen: ${eur(r.neu)}\nEingezahlt: ${eur(r.paid)}\nOffen gesamt: ${eur(r.open)}\n\nOffene Beträge:\n${lines.join("\n")||"– niemand –"}\n\nBitte innerhalb von 5 Tagen begleichen, sonst 15 % Verzugszinsen (§9).`;
+  return `Strafenkasse – ${monName(r.m)}\n\nNeue Strafen: ${eur(r.neu)}\nEingezahlt: ${eur(r.paid)}\nOffen gesamt: ${eur(r.open)}\n\nOffene Beträge:\n${lines.join("\n")||"– niemand –"}\n\n${payHint(r.m)}`;
 }
 $("#repMonth").onchange=renderRep;
-$("#repCopy").onclick=async()=>{try{await navigator.clipboard.writeText(reportText());toast("Bericht kopiert")}catch{toast("Kopieren nicht möglich")}};
-$("#repShare").onclick=async()=>{if(navigator.share){try{await navigator.share({title:"Strafenkasse",text:reportText()})}catch{}}else $("#repCopy").click()};
+$("#repCopy").onclick=async()=>{announceCurrent();renderRep();try{await navigator.clipboard.writeText(reportText());toast("Bericht kopiert")}catch{toast("Kopieren nicht möglich")}};
+$("#repShare").onclick=async()=>{if(navigator.share){announceCurrent();renderRep();try{await navigator.share({title:"Strafenkasse",text:reportText()})}catch{}}else $("#repCopy").click()};
 /* ---------- PDF-Ersteller (ohne Bibliothek, funktioniert offline) ---------- */
 const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const HWB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
@@ -770,7 +784,7 @@ async function reportPDF(){
   d.y+=74;
   const extra=[r.spendenM?`Spenden: ${eur(r.spendenM)}`:"",r.auslagenM?`Auslagen als Guthaben: ${eur(r.auslagenM)}`:"",r.ausgezahltM?`Guthaben ausgezahlt: ${eur(r.ausgezahltM)}`:"",r.guthabenEnd?`Guthaben offen: ${eur(r.guthabenEnd)}`:""].filter(Boolean);
   if(extra.length){d.text(extra.join("   ·   "),M,d.y,{size:9.5,color:"#1f8a4c"});d.y+=18}
-  if(r.overdue){d.text(`Davon aus Vormonaten: ${eur(r.overdue)} – hierauf fallen 15 % Verzugszinsen an (§9).`,M,d.y,{size:9.5,color:"#5d6878"});d.y+=18}
+  if(r.overdue){d.text(`Davon aus Vormonaten: ${eur(r.overdue)}`+(zinsOn()?" – Verzugszinsen werden automatisch eingetragen.":" – hierauf fallen 15 % Verzugszinsen an (§9)."),M,d.y,{size:9.5,color:"#5d6878"});d.y+=18}
   // Tabelle pro Spieler
   const act=r.rows.filter(x=>x.neuSum||x.paidM||x.openEnd||x.kisten).sort((a,b)=>b.openEnd-a.openEnd||a.p.name.localeCompare(b.p.name,"de"));
   const cx=[M+8,R-250,R-175,R-95,R-8];
@@ -785,7 +799,8 @@ async function reportPDF(){
     d.text(eur(x.neuSum),cx[1],d.y+12.5,{size:9.5,align:"right"});
     d.text(eur(x.paidM),cx[2],d.y+12.5,{size:9.5,align:"right",color:x.paidM?"#1f8a4c":"#1a2230"});
     d.text(eur(x.openEnd),cx[3],d.y+12.5,{size:9.5,bold:!!x.openEnd,align:"right",color:x.openEnd?"#c4321f":"#1a2230"});
-    d.text(x.overdue?eur(Math.round(x.overdue*15)/100):"–",cx[4],d.y+12.5,{size:9.5,align:"right",color:"#5d6878"});
+    const zb=x.neu.filter(e=>e.item==="z2").reduce((s2,e)=>s2+e.amount,0);
+    d.text(zinsOn()?(zb?eur(zb):"–"):(x.overdue?eur(Math.round(x.overdue*15)/100):"–"),cx[4],d.y+12.5,{size:9.5,align:"right",color:"#5d6878"});
     d.y+=18});
   d.line(M,d.y,R,"#1a2230",.8);d.y+=4;
   d.text("Summe",cx[0],d.y+12.5,{size:9.5,bold:true});d.text(eur(r.neu),cx[1],d.y+12.5,{size:9.5,bold:true,align:"right"});d.text(eur(r.paid),cx[2],d.y+12.5,{size:9.5,bold:true,align:"right"});d.text(eur(r.open),cx[3],d.y+12.5,{size:9.5,bold:true,align:"right"});
@@ -795,7 +810,7 @@ async function reportPDF(){
     rows.forEach(([a,b],i)=>{if(i%2)d.rect(M,d.y,R-M,17,"#f6f8fb");d.text(a,M+8,d.y+12,{size:9.5});d.text(b,R-8,d.y+12,{size:9.5,align:"right"});d.y+=17});d.y+=18};
   small("Neue Strafen nach Kategorie",r.cats.map(x=>[`${x.c.name} (${x.n}×)`,eur(x.sum)]));
   small("Häufigste Strafen",r.top.map(([l,n])=>[l,n+"×"]));
-  d.need(14);d.text("Offene Strafen bitte innerhalb von 5 Tagen begleichen, sonst 15 % Verzugszinsen (§9). Guthaben wird verrechnet oder ausgezahlt.",M,d.y+6,{size:9,color:"#5d6878"});
+  d.need(14);d.text(payHint(r.m)+" Guthaben wird verrechnet oder ausgezahlt.",M,d.y+6,{size:9,color:"#5d6878"});
   return {blob:d.build(),name:`Strafenkasse-${r.m}.pdf`};
 }
 /* ---------- Monatsbericht als Bild (für WhatsApp) ---------- */
@@ -828,7 +843,8 @@ async function reportImage(){
     y+=rowH});
   if(!rows.length){txt("Keine offenen Beträge – vorbildlich!",P+28,y+44,{size:36,color:"#1f8a4c"});y+=rowH}
   y+=50;
-  txt("Bitte innerhalb von 5 Tagen begleichen,",P,y+20,{size:30,color:"#5d6878"});
+  const dl=deadlineOf(r.m),dls=dl?new Date(dl+"T12:00").toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
+  txt(dl?`Bitte bis ${dls} begleichen,`:"Bitte innerhalb von 5 Tagen begleichen,",P,y+20,{size:32,bold:!!dl,color:dl?"#1a2230":"#5d6878"});
   txt("sonst 15 % Verzugszinsen (§9).",P,y+62,{size:30,color:"#5d6878"});
   const out=document.createElement("canvas");out.width=W;out.height=Math.min(H,y+110);out.getContext("2d").drawImage(c,0,0);
   const blob=await new Promise(res=>out.toBlob(res,"image/png"));
@@ -839,9 +855,9 @@ async function shareOrDownload(blob,name,type){
   if(mobile&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==="AbortError")return}}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(type==="image/png"?"Bild erstellt":"PDF erstellt");
 }
-$("#repImg").onclick=async()=>{try{const {blob,name}=await reportImage();await shareOrDownload(blob,name,"image/png")}catch(e){console.log(e);toast("Bild konnte nicht erstellt werden")}};
+$("#repImg").onclick=async()=>{try{announceCurrent();renderRep();const {blob,name}=await reportImage();await shareOrDownload(blob,name,"image/png")}catch(e){console.log(e);toast("Bild konnte nicht erstellt werden")}};
 $("#repPrint").onclick=async()=>{
-  try{const {blob,name}=await reportPDF();const file=new File([blob],name,{type:"application/pdf"});
+  try{announceCurrent();renderRep();const {blob,name}=await reportPDF();const file=new File([blob],name,{type:"application/pdf"});
     const mobile=matchMedia("(pointer:coarse)").matches;
     if(mobile&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==="AbortError")return}}
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("PDF erstellt");
@@ -861,6 +877,7 @@ function renderCat(){
 
 /* ---------- Einstellungen ---------- */
 function renderSet(){
+  $("#zinsOn").checked=zinsOn();$("#zinsUeb").checked=zinsUeb();$("#zinsUeb").disabled=!zinsOn();
   $("#seasonNow").textContent=seasonName()||"noch nicht benannt";
   if(!$("#seasonName").value)$("#seasonName").placeholder="z. B. "+defaultSeason();
   const ps=players();$("#plCount").textContent=ps.length;
@@ -934,7 +951,7 @@ $("#seasonBtn").onclick=async()=>{
   let n=0;
   if(carry)players().forEach(p=>{const a=Math.round(open[p.id]*100)/100;if(a>0){data.entries.push({id:uid(),pid:p.id,item:"u1",cat:"uebertrag",label:carryLabel,qty:1,amount:a,date:d,note:"offener Betrag aus der Vorsaison",paid:false,paidDate:null,ts});n++}});
   players().forEach(p=>{const c=r2(cred[p.id]);if(c>0)data.entries.push({id:uid(),pid:p.id,credit:true,cat:"guthaben",item:"",label:"Guthaben aus der Vorsaison",qty:1,amount:c,date:d,note:"",paid:false,paidDate:null,ts})});
-  data.meta={season:neu,ts};
+  data.meta={...(data.meta||{}),season:neu,ts};
   $("#seasonName").value="";save();renderSet();
   toast(`Saison ${neu} gestartet${carry?` · ${n} Überträge`:""}${inDbx?" · Backup in Dropbox":""}`);
 };
@@ -944,7 +961,7 @@ $("#wipeBtn").onclick=async()=>{
   const ts=Date.now();
   data.entries.forEach(e=>{if(!e.deleted){e.deleted=true;e.ts=ts}});
   data.players.forEach(p=>{if(!p.deleted){p.deleted=true;p.ts=ts}});
-  data.meta={season:"",ts};
+  data.meta={...(data.meta||{}),season:"",ts};
   $("#wipeConfirm").value="";sel.clear();curItem=null;save();renderSet();
   toast("Alle Daten gelöscht"+(inDbx?" · Backup in Dropbox":""));
 };
@@ -1035,7 +1052,7 @@ async function sync(){
       const remote=await dbxDownload(tok,path);
       const merged=remote.data?merge(remote.data,data):data;
       const same=remote.data&&JSON.stringify(sortD(merged))===JSON.stringify(sortD(remote.data));
-      data=merged;ls.set("sk_data",data);
+      data=merged;applyInterest();ls.set("sk_data",data);
       if(same){ls.set("sk_rev",remote.rev);break}
       const rev=await dbxUpload(tok,path,data,remote.rev);
       if(rev){ls.set("sk_rev",rev);break}
@@ -1049,9 +1066,53 @@ $("#syncBtn").onclick=()=>ls.get("sk_tok",null)?sync():show("set");
 window.addEventListener("online",sync);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 
+/* ---------- Automatische Verzugszinsen (§9) ---------- */
+const zinsOn=()=>!!(data.meta&&data.meta.zins);
+const zinsUeb=()=>!!(data.meta&&data.meta.zinsUeb);
+function setMeta(patch){data.meta={...(data.meta||{}),...patch,ts:Date.now()};}
+const nextMonth=m=>{let [y,mo]=m.split("-").map(Number);mo++;if(mo>12){mo=1;y++}return `${y}-${String(mo).padStart(2,"0")}`};
+const addDays=(d,n)=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const announced=()=>(data.meta&&data.meta.announce)||{};
+const deadlineOf=M=>{const a=announced()[M];return a?addDays(a,5):null}; // letzter Zahltag
+function applyInterest(){
+  if(!zinsOn())return 0;
+  const t=today(),ts=Date.now();let added=0;
+  const covered=new Set(data.entries.filter(e=>e.item==="z2"&&e.covers).flatMap(e=>e.covers));
+  for(const [M,annDate] of Object.entries(announced()).sort()){
+    const last=addDays(annDate,5);if(t<=last)continue; // Frist läuft noch
+    const end=M+"-31";
+    for(const p of players()){
+      // getrennt: neue Strafen und (optional) Überträge – so kommt der Übertrag auch nachträglich dazu
+      const groups=[["",e=>e.cat!=="uebertrag",""],["u-",e=>e.cat==="uebertrag"&&zinsUeb()," auf Übertrag"]];
+      for(const [pre,filt,suffix] of groups){
+        const id=`zins-${pre}${p.id}-${M}`;
+        if(data.entries.some(e=>e.id===id))continue; // schon eingetragen (oder bewusst gelöscht)
+        const base=entries().filter(e=>e.pid===p.id&&e.item!=="z2"&&e.amount>0&&e.date<=end&&!covered.has(e.id)&&filt(e)
+          &&(!e.paid||(e.paidDate&&e.paidDate>last)));
+        const open=base.reduce((s2,e)=>s2+e.amount,0);
+        if(open<=0)continue;
+        data.entries.push({id,pid:p.id,item:"z2",cat:"zahlung",label:`Verzugszinsen 15 %${suffix} (Bericht ${monName(M)})`,qty:1,amount:Math.max(1,Math.ceil(open*0.15)),date:addDays(last,1),note:`automatisch · Frist bis ${fmtD(last)}`,covers:base.map(e=>e.id),paid:false,paidDate:null,ts});
+        base.forEach(e=>covered.add(e.id));added++;
+      }
+    }
+  }
+  return added;
+}
+const fmtD=d=>new Date(d+"T12:00").toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
+const payHint=M=>{const dl=deadlineOf(M);return dl?`Bitte bis ${fmtD(dl)} begleichen, sonst 15 % Verzugszinsen (§9).`:"Bitte innerhalb von 5 Tagen begleichen, sonst 15 % Verzugszinsen (§9)."};
+function announceCurrent(){const M=$("#repMonth").value||today().slice(0,7);const first=markAnnounced(M);if(first)setTimeout(()=>toast(`Bekanntgegeben – Zahlungsfrist bis ${fmtD(deadlineOf(M))}`),300);return M}
+function markAnnounced(M){
+  const a={...announced()};if(a[M])return false;
+  a[M]=today();setMeta({announce:a});save();return true;
+}
+function runInterest(){const n=applyInterest();if(n){ls.set("sk_data",data);scheduleSync();render();toast(`${n}× Verzugszinsen eingetragen`)}}
+$("#zinsOn").onchange=()=>{setMeta({zins:$("#zinsOn").checked});save();renderSet();if(zinsOn())runInterest();toast(zinsOn()?"Automatische Verzugszinsen an":"Automatische Verzugszinsen aus")};
+$("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();renderSet();runInterest()};
+
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.13.0","29.11.2026",["Verzugszinsen automatisch eintragen – Schalter in den Optionen","Frist: 5 Tage ab Bekanntgabe – sobald der Monatsbericht erstellt wird"]],
  ["1.12.1","29.11.2026",["Bericht als Bild ohne Gesamtsummen"]],
  ["1.12.0","29.11.2026",["Monatsbericht als Bild – wird in WhatsApp direkt angezeigt"]],
  ["1.11.1","29.11.2026",["Feld „Alten Stand importieren“ ist jetzt leer"]],
@@ -1100,14 +1161,14 @@ function showWhatsNew(){
   const items=CHANGELOG.filter(([v])=>vnewer(v,seen)).flatMap(([,,i])=>i).slice(0,6);
   setTimeout(()=>ask(`Neu in Version ${APP_VERSION}`,items.map(i=>"• "+i).join("\n"),[{label:"Alles klar",cancel:true,value:1}]),600);
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkUpdate(false);runInterest()}});
 
 /* ---------- Start ---------- */
 function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:renderCat,set:renderSet,rep:renderRep})[view]()}
 render();
 handleJoin();
 handleRedirect().then(sync);
-renderVersion();showWhatsNew();setTimeout(()=>checkUpdate(false),1500);
+renderVersion();showWhatsNew();runInterest();setTimeout(()=>checkUpdate(false),1500);
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }

@@ -55,6 +55,7 @@ Bei einer neuen Version anpassen: `<meta name="app-version">` und `CHANGELOG` in
 
 | Version | Neu |
 |---|---|
+| 1.13.0 | Automatische Verzugszinsen (Schalter) |
 | 1.12.1 | Bild ohne Gesamtsummen |
 | 1.12.0 | Monatsbericht als Bild |
 | 1.11.1 | Import-Feld geleert |
