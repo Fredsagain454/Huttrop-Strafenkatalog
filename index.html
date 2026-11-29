@@ -52,6 +52,7 @@ nav button.on{color:var(--or);font-weight:700}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
+@media print{header,nav,#v-rep>.card:first-child,.toast{display:none!important}body{padding:0;background:#fff;color:#000}.card{border:0;padding:0 0 10px;break-inside:avoid}main{max-width:none}}
 code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overflow-wrap:anywhere}
 ol{padding-left:20px}ol li{margin-bottom:6px}
 </style>
@@ -110,8 +111,26 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
       <button class="sec small" id="payAll">Alles bezahlt</button>
       <button class="sec small" id="showPaid">Bezahlte zeigen</button>
     </div>
+    <label>Zahlung erfassen (€)</label>
+    <div class="row"><input id="payAmount" type="number" inputmode="decimal" step="0.5" min="0" placeholder="z. B. 20" style="flex:1"><button class="sec" id="payBtn">Verbuchen</button></div>
+    <p class="hint">Wird mit den ältesten offenen Strafen verrechnet. Guthaben gibt es nicht.</p>
   </div>
   <div id="ppCats"></div>
+</section>
+
+<!-- BERICHTE -->
+<section id="v-rep" class="hide">
+  <div class="card">
+    <h2>Monatsbericht</h2>
+    <div class="row"><select id="repMonth" style="flex:1"></select></div>
+    <div class="row" style="margin-top:10px">
+      <button class="sec" id="repCopy">Als Text kopieren</button>
+      <button class="sec" id="repShare">Teilen</button>
+      <button class="sec" id="repPrint">Drucken / PDF</button>
+      <button class="sec" id="repCsv">CSV</button>
+    </div>
+  </div>
+  <div id="repBody"></div>
 </section>
 
 <!-- KATALOG -->
@@ -192,8 +211,9 @@ Niklas Nadolny; 0; 550</textarea>
 <nav>
   <button data-v="add" class="on">Erfassen</button>
   <button data-v="list">Übersicht</button>
+  <button data-v="rep">Berichte</button>
   <button data-v="cat">Katalog</button>
-  <button data-v="set">Einstellungen</button>
+  <button data-v="set">Optionen</button>
 </nav>
 <div class="toast" id="toast"></div>
 
@@ -277,7 +297,7 @@ const paidOf=pid=>entries().filter(e=>e.pid===pid&&e.paid).reduce((s,e)=>s+e.amo
 
 /* ---------- Navigation ---------- */
 let view="add";
-function show(v){view=v;["add","list","player","cat","set"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
+function show(v){view=v;["add","list","player","rep","cat","set"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v||(v==="player"&&b.dataset.v==="list")));
   render();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
@@ -373,16 +393,92 @@ function renderPlayer(){
 let pendingDel=null;
 $("#ppCats").onclick=e=>{
   const pay=e.target.closest("[data-pay]"),del=e.target.closest("[data-del]");
-  if(pay){const x=data.entries.find(r=>r.id===pay.dataset.pay);x.paid=!x.paid;x.ts=Date.now();save();renderPlayer()}
+  if(pay){const x=data.entries.find(r=>r.id===pay.dataset.pay);x.paid=!x.paid;x.paidDate=x.paid?today():null;x.ts=Date.now();save();renderPlayer()}
   if(del){const id=del.dataset.del;if(pendingDel!==id){pendingDel=id;del.textContent="Sicher?";setTimeout(()=>{pendingDel=null;renderPlayer()},3000);return}
     const x=data.entries.find(r=>r.id===id);x.deleted=true;x.ts=Date.now();pendingDel=null;save();renderPlayer();toast("Gelöscht")}
+};
+$("#payBtn").onclick=()=>{
+  let rest=Math.round((+$("#payAmount").value||0)*100)/100;
+  if(rest<=0)return toast("Bitte Betrag eingeben");
+  const open=openOf(curP);
+  if(rest>open+0.001)return toast("Mehr als offen ("+eur(open)+") – Guthaben gibt es nicht");
+  const ts=Date.now(),d=today(),total=rest;
+  const list=data.entries.filter(e=>e.pid===curP&&!e.paid&&!e.deleted&&e.amount>0).sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
+  for(const e of list){
+    if(rest<=0)break;
+    if(e.amount<=rest+0.001){rest=Math.round((rest-e.amount)*100)/100;e.paid=true;e.paidDate=d;e.ts=ts}
+    else{ // aufteilen: bezahlter Teil + offener Rest
+      data.entries.push({...e,id:uid(),amount:rest,paid:true,paidDate:d,note:(e.note?e.note+" · ":"")+"Teilzahlung",ts});
+      e.amount=Math.round((e.amount-rest)*100)/100;e.ts=ts;rest=0}
+  }
+  $("#payAmount").value="";save();renderPlayer();toast(eur(total)+" verbucht");
 };
 $("#backBtn").onclick=()=>show("list");
 $("#showPaid").onclick=()=>{showPaid=!showPaid;renderPlayer()};
 let payArm=false;
 $("#payAll").onclick=()=>{
   if(!payArm){payArm=true;$("#payAll").textContent="Wirklich alles?";setTimeout(()=>{payArm=false;$("#payAll").textContent="Alles bezahlt"},3000);return}
-  payArm=false;const ts=Date.now();data.entries.forEach(e=>{if(e.pid===curP&&!e.paid&&!e.deleted){e.paid=true;e.ts=ts}});save();renderPlayer();toast("Als bezahlt markiert")
+  payArm=false;const ts=Date.now();data.entries.forEach(e=>{if(e.pid===curP&&!e.paid&&!e.deleted){e.paid=true;e.paidDate=today();e.ts=ts}});save();renderPlayer();toast("Als bezahlt markiert")
+};
+
+/* ---------- Berichte ---------- */
+const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const monName=m=>{const [y,mo]=m.split("-");return MON[+mo-1]+" "+y};
+function months(){
+  const set=new Set([today().slice(0,7)]);
+  entries().forEach(e=>{set.add(e.date.slice(0,7));if(e.paidDate)set.add(e.paidDate.slice(0,7))});
+  return [...set].sort().reverse();
+}
+function report(m){
+  const end=m+"-31",ps=players();
+  const rows=ps.map(p=>{
+    const es=entries().filter(e=>e.pid===p.id);
+    const neu=es.filter(e=>e.date.slice(0,7)===m&&e.cat!=="uebertrag");
+    const paidM=es.filter(e=>e.paid&&e.paidDate&&e.paidDate.slice(0,7)===m).reduce((s,e)=>s+e.amount,0);
+    // offen zum Monatsende: bis dahin entstanden und (noch nicht oder erst danach) bezahlt
+    const openEnd=es.filter(e=>e.date<=end&&(!e.paid||(e.paidDate&&e.paidDate>end))).reduce((s,e)=>s+e.amount,0);
+    const overdue=es.filter(e=>e.date.slice(0,7)<m&&(!e.paid||(e.paidDate&&e.paidDate>end))).reduce((s,e)=>s+e.amount,0);
+    return {p,neu,neuSum:neu.reduce((s,e)=>s+e.amount,0),kisten:neu.filter(e=>ITEMS[e.item]&&ITEMS[e.item].kiste).length,paidM,openEnd,overdue};
+  });
+  const cats=CATALOG.map(c=>{const es=rows.flatMap(r=>r.neu).filter(e=>e.cat===c.id);return {c,n:es.length,sum:es.reduce((s,e)=>s+e.amount,0)}}).filter(x=>x.n);
+  const items={};rows.flatMap(r=>r.neu).forEach(e=>{items[e.label]=(items[e.label]||0)+1});
+  const top=Object.entries(items).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const sum=k=>rows.reduce((s,r)=>s+r[k],0);
+  return {m,rows,cats,top,neu:sum("neuSum"),paid:sum("paidM"),open:sum("openEnd"),overdue:sum("overdue")};
+}
+function renderRep(){
+  const ms=months(),selEl=$("#repMonth"),cur=selEl.value&&ms.includes(selEl.value)?selEl.value:ms[0];
+  selEl.innerHTML=ms.map(m=>`<option value="${m}" ${m===cur?"selected":""}>${monName(m)}</option>`).join("");
+  const r=report(cur);
+  const act=r.rows.filter(x=>x.neuSum||x.paidM||x.openEnd||x.kisten).sort((a,b)=>b.openEnd-a.openEnd||a.p.name.localeCompare(b.p.name,"de"));
+  $("#repBody").innerHTML=`
+  <div class="card"><h2>${esc(monName(cur))}</h2>
+    <table>
+      <tr><td>Neue Strafen im Monat</td><td class="n">${eur(r.neu)}</td></tr>
+      <tr><td>Eingezahlt im Monat</td><td class="n paid">${eur(r.paid)}</td></tr>
+      <tr><td><b>Offen zum Monatsende</b></td><td class="n open"><b>${eur(r.open)}</b></td></tr>
+      ${r.overdue?`<tr><td>davon aus Vormonaten (Verzugszinsen 15 %)</td><td class="n">${eur(r.overdue)}</td></tr>`:""}
+    </table></div>
+  <div class="card"><h2>Pro Spieler</h2>
+    <table class="stack"><thead><tr><td>Spieler</td><td class="n">Neu</td><td class="n">Bezahlt</td><td class="n">Offen</td></tr></thead>
+    ${act.map(x=>`<tr><td>${esc(x.p.name)}${x.kisten?` <span class="hint">+ ${x.kisten} Kiste${x.kisten>1?"n":""}</span>`:""}${x.overdue?`<br><span class="hint">Zinsen fällig: ${eur(Math.round(x.overdue*15)/100)}</span>`:""}</td><td class="n">${eur(x.neuSum)}</td><td class="n">${eur(x.paidM)}</td><td class="n ${x.openEnd?"open":""}">${eur(x.openEnd)}</td></tr>`).join("")||`<tr><td class="hint">Keine Bewegungen.</td></tr>`}
+    </table></div>
+  ${r.cats.length?`<div class="card"><h2>Nach Kategorie</h2><table>${r.cats.map(x=>`<tr><td>${esc(x.c.name)} <span class="hint">(${x.n}×)</span></td><td class="n">${eur(x.sum)}</td></tr>`).join("")}</table></div>`:""}
+  ${r.top.length?`<div class="card"><h2>Häufigste Strafen</h2><table>${r.top.map(([l,n])=>`<tr><td>${esc(l)}</td><td class="n">${n}×</td></tr>`).join("")}</table></div>`:""}`;
+}
+function reportText(){
+  const r=report($("#repMonth").value||today().slice(0,7));
+  const lines=r.rows.filter(x=>x.openEnd>0).sort((a,b)=>b.openEnd-a.openEnd).map(x=>`• ${x.p.name}: ${eur(x.openEnd)}`);
+  return `Strafenkasse – ${monName(r.m)}\n\nNeue Strafen: ${eur(r.neu)}\nEingezahlt: ${eur(r.paid)}\nOffen gesamt: ${eur(r.open)}\n\nOffene Beträge:\n${lines.join("\n")||"– niemand –"}\n\nBitte innerhalb von 5 Tagen begleichen, sonst 15 % Verzugszinsen (§9).`;
+}
+$("#repMonth").onchange=renderRep;
+$("#repCopy").onclick=async()=>{try{await navigator.clipboard.writeText(reportText());toast("Bericht kopiert")}catch{toast("Kopieren nicht möglich")}};
+$("#repShare").onclick=async()=>{if(navigator.share){try{await navigator.share({title:"Strafenkasse",text:reportText()})}catch{}}else $("#repCopy").click()};
+$("#repPrint").onclick=()=>window.print();
+$("#repCsv").onclick=()=>{
+  const r=report($("#repMonth").value);const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const n=v=>String(Math.round(v*100)/100).replace(".",",");
+  const rows=[["Spieler","Neue Strafen","Bezahlt im Monat","Offen zum Monatsende","davon aus Vormonaten"],...r.rows.map(x=>[x.p.name,n(x.neuSum),n(x.paidM),n(x.openEnd),n(x.overdue)])];
+  download(`strafen-${r.m}.csv`,"\ufeff"+rows.map(x=>x.map(q).join(";")).join("\r\n"),"text/csv");
 };
 
 /* ---------- Katalog ---------- */
@@ -434,7 +530,7 @@ $("#importBtn").onclick=()=>{
     if(!p){p={id:"p-"+slug(name),name,ts};const old=data.players.find(x=>x.id===p.id);if(old){Object.assign(old,{name,deleted:false,ts});p=old}else data.players.push(p);np++}
     const put=(suffix,amount,isPaid,label)=>{
       const id="imp-"+p.id+"-"+suffix,ex=data.entries.find(e=>e.id===id);
-      const rec={id,pid:p.id,item:"u1",cat:"uebertrag",label,qty:1,amount,date:d,note:"aus alter Excel-Liste",paid:isPaid,deleted:amount<=0,ts};
+      const rec={id,pid:p.id,item:"u1",cat:"uebertrag",label,qty:1,amount,date:d,note:"aus alter Excel-Liste",paid:isPaid,paidDate:null,deleted:amount<=0,ts};
       ex?Object.assign(ex,rec):data.entries.push(rec);if(amount>0)ne++};
     put("o",open,false,"Übertrag alter Stand (offen)");
     put("p",paid,true,"Übertrag alter Stand (bezahlt)");
@@ -542,7 +638,7 @@ window.addEventListener("online",sync);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 
 /* ---------- Start ---------- */
-function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:renderCat,set:renderSet})[view]()}
+function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:renderCat,set:renderSet,rep:renderRep})[view]()}
 render();
 handleJoin();
 handleRedirect().then(sync);
