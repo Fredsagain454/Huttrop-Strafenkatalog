@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.11.0">
+<meta name="app-version" content="1.11.1">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -269,30 +269,7 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
   <div class="card">
     <h2>Alten Stand importieren</h2>
     <p class="hint">Eine Zeile pro Spieler: <code>Name; bezahlt; offen</code>. Fehlende Spieler werden angelegt. Erneutes Importieren überschreibt den Übertrag, statt ihn doppelt einzutragen.</p>
-    <textarea id="importText" rows="8">Christian Kluh; 40; 16
-Simon Belau; 85; 545
-Philipp Krupp; 0; 605
-Pablo Janke; 73; 22
-Niklas Prießen; 46; 8
-Nick Sandach; 0; 601
-Lucas Zerull; 0; 48
-Adrian Assbrock; 0; 617
-Nico Baschour; 0; 605
-Marvin Stock; 84; 537
-Freddy Schulte; 85; 537
-Titus Hähnel; 75; 549
-Nils Collenburg; 0; 43
-Leon Nelissen; 40; 3
-Elias Hähnel; 0; 60
-Alex Seidl; 0; 45
-Matthias Schulz; 561; 36
-Henri Weber; 0; 0
-Greta Böse; 0; 4
-Ingo Kaufmann; 0; 20
-Steffen Prang; 0; 0
-Junior Christian B.; 0; 0
-Oli Dehnig; 0; 6
-Niklas Nadolny; 0; 550</textarea>
+    <textarea id="importText" rows="6" placeholder="Max Mustermann; 20; 15&#10;Erika Beispiel; 0; 8"></textarea>
     <button class="pri" id="importBtn">Importieren</button>
   </div>
   <div class="card">
@@ -1032,6 +1009,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.11.1","29.11.2026",["Feld „Alten Stand importieren“ ist jetzt leer"]],
  ["1.11.0","29.11.2026",["Versionsnummern, „Was ist neu?“ und Hinweis bei neuen Updates"]],
  ["1.10.0","29.11.2026",["Auslagen erfassen (z. B. Bierwart kauft Bier) – als Guthaben oder Spende","Überzahlungen werden als Guthaben oder Spende verbucht","Guthaben mit Strafen verrechnen oder auszahlen"]],
  ["1.9.0","29.11.2026",["Schnellzugriff für Phrase und Phrase Deluxe"]],
