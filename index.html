@@ -133,6 +133,12 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
       <button class="pri" id="connectBtn" style="margin:0;flex:1">Mit Dropbox verbinden</button>
       <button class="sec" id="disconnectBtn">Trennen</button>
     </div>
+    <div id="inviteBox" class="hide" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+      <h2>Weitere Geräte verbinden</h2>
+      <p class="hint">Wer diesen Link öffnet oder den QR-Code scannt, ist sofort verbunden, ohne Dropbox-Anmeldung. Nur an Leute geben, die eintragen dürfen.</p>
+      <div id="qr" style="background:#fff;padding:12px;border-radius:10px;width:fit-content;margin:8px 0"></div>
+      <div class="row"><button class="sec" id="copyInvite">Link kopieren</button><button class="sec" id="shareInvite">Teilen</button></div>
+    </div>
     <details style="margin-top:12px"><summary>Einrichtung (einmalig)</summary>
       <ol class="hint">
         <li>Auf <code>dropbox.com/developers/apps</code> „Create app“ → <b>Scoped access</b> → <b>App folder</b> wählen.</li>
@@ -393,6 +399,7 @@ function renderSet(){
   const t=ls.get("sk_tok",null);
   $("#dbxState").textContent=t?"Verbunden. Daten werden automatisch synchronisiert.":"Nicht verbunden – Daten liegen nur auf diesem Gerät.";
   $("#disconnectBtn").classList.toggle("hide",!t);
+  $("#inviteBox").classList.toggle("hide",!t);if(t)renderInvite();
 }
 $("#addPlayer").onclick=()=>{const n=$("#newPlayer").value.trim();if(!n)return;
   if(players().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Gibt's schon");
@@ -452,6 +459,24 @@ $("#connectBtn").onclick=async()=>{
   location.href="https://www.dropbox.com/oauth2/authorize?"+new URLSearchParams({client_id:key,response_type:"code",code_challenge:chal,code_challenge_method:"S256",redirect_uri:redirectUri(),token_access_type:"offline"});
 };
 $("#disconnectBtn").onclick=()=>{ls.set("sk_tok",null);ls.set("sk_rev",null);setSync("Offline");renderSet()};
+/* Einladungslink: Zugang steckt nur im #-Teil der Adresse, nie im öffentlichen Code */
+const inviteUrl=()=>{const t=ls.get("sk_tok",null);return t?redirectUri()+"#join="+encodeURIComponent(btoa(JSON.stringify({k:appKey(),r:t.refresh,p:ls.get("sk_path","/strafen.json")}))):""};
+function renderInvite(){
+  const url=inviteUrl(),box=$("#qr");box.textContent="";
+  const draw=()=>{try{new QRCode(box,{text:url,width:200,height:200,correctLevel:QRCode.CorrectLevel.L})}catch{box.textContent="QR-Code nicht verfügbar – Link verwenden."}};
+  if(window.QRCode)return draw();
+  const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";sc.onload=draw;sc.onerror=()=>box.textContent="QR-Code offline nicht verfügbar – Link verwenden.";document.head.appendChild(sc);
+}
+$("#copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl());toast("Link kopiert")}catch{toast("Kopieren nicht möglich")}};
+$("#shareInvite").onclick=async()=>{const url=inviteUrl();if(navigator.share){try{await navigator.share({title:"Strafenkasse",text:"Strafenkasse – hier öffnen, dann bist du verbunden:",url})}catch{}}else{$("#copyInvite").click()}};
+function handleJoin(){
+  const m=location.hash.match(/^#join=(.+)$/);if(!m)return false;
+  history.replaceState(null,"",redirectUri());
+  try{const j=JSON.parse(atob(decodeURIComponent(m[1])));
+    if(j.k)ls.set("sk_appkey",j.k);if(j.p)ls.set("sk_path",j.p);
+    ls.set("sk_tok",{access:"",refresh:j.r,exp:0});ls.set("sk_rev",null);toast("Gerät verbunden");return true}
+  catch{toast("Einladungslink ungültig");return false}
+}
 async function handleRedirect(){
   const u=new URL(location.href),code=u.searchParams.get("code");
   if(!code)return;
@@ -519,6 +544,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 /* ---------- Start ---------- */
 function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:renderCat,set:renderSet})[view]()}
 render();
+handleJoin();
 handleRedirect().then(sync);
 }
 </script>
