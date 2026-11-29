@@ -144,6 +144,35 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     </details>
   </div>
   <div class="card">
+    <h2>Alten Stand importieren</h2>
+    <p class="hint">Eine Zeile pro Spieler: <code>Name; bezahlt; offen</code>. Fehlende Spieler werden angelegt. Erneutes Importieren überschreibt den Übertrag, statt ihn doppelt einzutragen.</p>
+    <textarea id="importText" rows="8">Christian Kluh; 40; 16
+Simon Belau; 85; 545
+Philipp Krupp; 0; 605
+Pablo Janke; 73; 22
+Niklas Prießen; 46; 8
+Nick Sandach; 0; 601
+Lucas Zerull; 0; 48
+Adrian Assbrock; 0; 617
+Nico Baschour; 0; 605
+Marvin Stock; 84; 537
+Freddy Schulte; 85; 537
+Titus Hähnel; 75; 549
+Nils Collenburg; 0; 43
+Leon Nelissen; 40; 3
+Elias Hähnel; 0; 60
+Alex Seidl; 0; 45
+Matthias Schulz; 561; 36
+Henri Weber; 0; 0
+Greta Böse; 0; 4
+Ingo Kaufmann; 0; 20
+Steffen Prang; 0; 0
+Junior Christian B.; 0; 0
+Oli Dehnig; 0; 6
+Niklas Nadolny; 0; 550</textarea>
+    <button class="pri" id="importBtn">Importieren</button>
+  </div>
+  <div class="card">
     <h2>Daten</h2>
     <div class="row">
       <button class="sec" id="csvBtn">CSV exportieren</button>
@@ -168,6 +197,7 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
    r = Betrag, per = Einheit (dann r je Einheit), base = Grundbetrag, team = "alle zahlen",
    kiste = Kiste statt Geld, free = Betrag frei, pct = Prozent der offenen Summe */
 const CATALOG = [
+ {id:"uebertrag",name:"Übertrag (alte Liste)",items:[["u1","Übertrag alter Stand",0,{free:true}]]},
  {id:"trikots",name:"§2 Trikots",items:[
   ["t1","Trikots fehlen am Treffpunkt",5],["t2","Trikots zum Anpfiff nicht da",25],
   ["t3","Keine Vereinssocken beim Spiel",5],["t4","Spielgeld pro Spiel",10,{note:"Bei Teilnahme an der Mannschaftsfahrt wird's zurückgezahlt (*1/*4)"}],
@@ -384,6 +414,25 @@ $("#csvBtn").onclick=()=>{
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
   const rows=[["Datum","Spieler","Kategorie","Strafe","Anzahl","Betrag","Bezahlt","Notiz"],...entries().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,names[e.pid],CATNAME[e.cat],e.label,e.qty,String(e.amount).replace(".",","),e.paid?"ja":"nein",e.note])];
   download("strafen.csv","﻿"+rows.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv");
+};
+$("#importBtn").onclick=()=>{
+  const ts=Date.now(),d=today();let np=0,ne=0;
+  const slug=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g,"-");
+  for(const line of $("#importText").value.split(/\r?\n/)){
+    const [name,paidS,openS]=line.split(/[;\t]/).map(s=>(s||"").trim());
+    if(!name)continue;
+    const num=s=>+String(s||"0").replace(/\./g,"").replace(",",".")||0;
+    const paid=num(paidS),open=num(openS);
+    let p=data.players.find(x=>!x.deleted&&x.name.toLowerCase()===name.toLowerCase());
+    if(!p){p={id:"p-"+slug(name),name,ts};const old=data.players.find(x=>x.id===p.id);if(old){Object.assign(old,{name,deleted:false,ts});p=old}else data.players.push(p);np++}
+    const put=(suffix,amount,isPaid,label)=>{
+      const id="imp-"+p.id+"-"+suffix,ex=data.entries.find(e=>e.id===id);
+      const rec={id,pid:p.id,item:"u1",cat:"uebertrag",label,qty:1,amount,date:d,note:"aus alter Excel-Liste",paid:isPaid,deleted:amount<=0,ts};
+      ex?Object.assign(ex,rec):data.entries.push(rec);if(amount>0)ne++};
+    put("o",open,false,"Übertrag alter Stand (offen)");
+    put("p",paid,true,"Übertrag alter Stand (bezahlt)");
+  }
+  save();renderSet();toast(`${np} Spieler neu, ${ne} Überträge eingetragen`);
 };
 $("#jsonBtn").onclick=()=>download("strafen-backup.json",JSON.stringify(data,null,1),"application/json");
 
