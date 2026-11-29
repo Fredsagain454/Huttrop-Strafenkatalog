@@ -55,6 +55,7 @@ Bei einer neuen Version anpassen: `<meta name="app-version">` und `CHANGELOG` in
 
 | Version | Neu |
 |---|---|
+| 1.13.5 | Spielgeld-Hinweis korrigiert |
 | 1.13.4 | Verzugszinsen unter Mitspieler |
 | 1.13.3 | Verzugszinsen in den Optionen nach oben |
 | 1.13.2 | Optionen neu sortiert |

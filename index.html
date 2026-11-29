@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.13.4">
+<meta name="app-version" content="1.13.5">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -331,7 +331,7 @@ const CATALOG = [
  {id:"uebertrag",name:"Übertrag",items:[["u1","Übertrag alter Stand",0,{free:true}]]},
  {id:"trikots",name:"§2 Trikots",items:[
   ["t1","Trikots fehlen am Treffpunkt",5],["t2","Trikots zum Anpfiff nicht da",25],
-  ["t3","Keine Vereinssocken beim Spiel",5],["t4","Spielgeld pro Spiel",10,{note:"Bei Teilnahme an der Mannschaftsfahrt wird's zurückgezahlt (*1/*4)"}],
+  ["t3","Keine Vereinssocken beim Spiel",5],["t4","Spielgeld pro Spiel",10,{note:"Zahlt jeder, ob er spielt oder nicht. Wer nicht an der Mannschaftsfahrt teilnimmt, bekommt es zurück (*1). Betrag per Mehrheitsentscheid anpassbar (*4)."}],
   ["t5","Trikots nicht in einwandfreiem Zustand",5],["t6","Trikot/Hose nicht auf links gedreht",1],
   ["t7","Trikothaufen berühren",1],["t8","Warmmachshirt vergessen",2],["t9","Auswärts fehlt der zweite Trikotsatz",20]]},
  {id:"spiel",name:"§3 Spielstrafen",items:[
@@ -1112,6 +1112,7 @@ $("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();rend
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.13.5","29.11.2026",["Katalog mit Word-Fassung abgeglichen: Hinweis zum Spielgeld korrigiert"]],
  ["1.13.4","29.11.2026",["Optionen: Verzugszinsen unter Mitspieler"]],
  ["1.13.3","29.11.2026",["Optionen: Verzugszinsen direkt unter „Über die App“"]],
  ["1.13.2","29.11.2026",["Optionen neu sortiert: Verzugszinsen und Saison direkt unter Dropbox"]],
