@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.13.5">
+<meta name="app-version" content="1.13.6">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -345,8 +345,8 @@ const CATALOG = [
   ["s14","Konter verkackt",1],["s15","Heber verkackt",1],["s16","Konter mit Heber verkackt",5],
   ["s17","Torwart verkackt Konter",1],["s18","Konter verweigert",5]]},
  {id:"versp",name:"§4 Verspätungen",items:[
-  ["v1","Verspätung zum Treffpunkt",2,{per:"begonnene 5 Min.",base:3}],
-  ["v2","Training: nicht umgezogen & einsatzbereit in der Halle",2,{per:"begonnene 5 Min."}]]},
+  ["v1","Verspätung zum Treffpunkt – Spiel",3,{per:"begonnene 5 Min."}],
+  ["v2","Verspätung beim Training (umgezogen & einsatzbereit in der Halle)",2,{per:"begonnene 5 Min."}]]},
  {id:"fehlen",name:"§5 Fehlen",items:[
   ["f1","Unentschuldigtes Fehlen – Training",15],["f2","Unentschuldigtes Fehlen – Spiel",50],
   ["f3","Zu spätes Eintragen in die App",1,{per:"Tage"}]]},
@@ -1112,6 +1112,7 @@ $("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();rend
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.13.6","29.11.2026",["Verspätung: 3 € je 5 Min. beim Spiel, 2 € je 5 Min. beim Training"]],
  ["1.13.5","29.11.2026",["Katalog mit Word-Fassung abgeglichen: Hinweis zum Spielgeld korrigiert"]],
  ["1.13.4","29.11.2026",["Optionen: Verzugszinsen unter Mitspieler"]],
  ["1.13.3","29.11.2026",["Optionen: Verzugszinsen direkt unter „Über die App“"]],

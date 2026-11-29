@@ -55,6 +55,7 @@ Bei einer neuen Version anpassen: `<meta name="app-version">` und `CHANGELOG` in
 
 | Version | Neu |
 |---|---|
+| 1.13.6 | Verspätung Spiel 3 € / Training 2 € je 5 Min. |
 | 1.13.5 | Spielgeld-Hinweis korrigiert |
 | 1.13.4 | Verzugszinsen unter Mitspieler |
 | 1.13.3 | Verzugszinsen in den Optionen nach oben |
