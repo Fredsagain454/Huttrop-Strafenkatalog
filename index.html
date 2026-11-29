@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.12.0">
+<meta name="app-version" content="1.12.1">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -803,8 +803,7 @@ async function reportImage(){
   const r=report($("#repMonth").value||today().slice(0,7));
   const rows=r.rows.filter(x=>x.openEnd>0||x.neuSum>0||x.paidM>0).sort((a,b)=>b.openEnd-a.openEnd||a.p.name.localeCompare(b.p.name,"de"));
   const W=1080,P=56,rowH=64,F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
-  const extra=[r.spendenM?["Spenden",r.spendenM]:null,r.guthabenEnd?["Guthaben offen",r.guthabenEnd]:null].filter(Boolean);
-  const H=300+190+(extra.length?60:0)+90+rows.length*rowH+70+120;
+  const H=300+90+rows.length*rowH+70+120;
   const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
   const txt=(t,x,y,{size=34,bold=false,color="#1a2230",align="left"}={})=>{g.font=`${bold?"700":"400"} ${size}px ${F}`;g.fillStyle=color;g.textAlign=align;g.textBaseline="alphabetic";g.fillText(t,x,y)};
   const rr=(x,y,w,h,rad,fill)=>{g.fillStyle=fill;g.beginPath();g.roundRect?g.roundRect(x,y,w,h,rad):g.rect(x,y,w,h);g.fill()};
@@ -815,12 +814,7 @@ async function reportImage(){
   if(logo&&logo.complete&&logo.naturalWidth){const h=150,w=h*logo.naturalWidth/logo.naturalHeight;rr(P-10,45,w+20,h+20,22,"#fdeb00");try{g.drawImage(logo,P,55,w,h)}catch{}tx=P+w+40}
   txt("Strafenkasse",tx,118,{size:64,bold:true,color:"#fff"});
   txt(monName(r.m),tx,180,{size:42,color:"#dce8f7"});
-  // Kennzahlen
-  let y=300;const kw=(W-2*P-40)/3;
-  [["Neue Strafen",r.neu,"#1a2230"],["Eingezahlt",r.paid,"#1f8a4c"],["Offen gesamt",r.open,"#c4321f"]].forEach(([l,v,col],i)=>{
-    const x=P+i*(kw+20);rr(x,y,kw,150,24,"#ffffff");txt(l,x+28,y+52,{size:30,color:"#5d6878"});txt(eur(v),x+28,y+118,{size:52,bold:true,color:col})});
-  y+=190;
-  if(extra.length){txt(extra.map(([l,v])=>`${l}: ${eur(v)}`).join("   ·   "),P,y+20,{size:30,color:"#1f8a4c"});y+=60}
+  let y=300;
   // Tabelle
   rr(P,y,W-2*P,rows.length*rowH+90,24,"#ffffff");
   txt("Spieler",P+28,y+58,{size:30,bold:true,color:"#5d6878"});txt("neu",W-P-260,y+58,{size:30,bold:true,color:"#5d6878",align:"right"});txt("offen",W-P-28,y+58,{size:30,bold:true,color:"#5d6878",align:"right"});
@@ -1058,6 +1052,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.12.1","29.11.2026",["Bericht als Bild ohne Gesamtsummen"]],
  ["1.12.0","29.11.2026",["Monatsbericht als Bild – wird in WhatsApp direkt angezeigt"]],
  ["1.11.1","29.11.2026",["Feld „Alten Stand importieren“ ist jetzt leer"]],
  ["1.11.0","29.11.2026",["Versionsnummern, „Was ist neu?“ und Hinweis bei neuen Updates"]],
