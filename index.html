@@ -67,6 +67,16 @@ nav button.on{color:var(--or);font-weight:700}
 #quickBar button{background:var(--or);color:#fff;font-weight:700;flex:none}
 body.qb .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 body.qb{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px;gap:4px}
+.seg button{flex:1;background:none;color:var(--mute);font-weight:600;min-height:40px}
+.seg button.on{background:var(--navy);color:#fff}
+.podium{display:grid;gap:4px;margin-top:6px}
+.prank{display:flex;align-items:center;gap:10px;font-size:15px}
+.medal{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex:none}
+.m1{background:#d4a514}.m2{background:#9aa3ad}.m3{background:#b8733a}
+.prank .nm{flex:1}.prank .ct{color:var(--mute);font-size:13px;white-space:nowrap}
+.topitem{padding:10px 0;border-bottom:1px solid var(--line)}.topitem:last-child{border-bottom:0}
+.topitem .tn{font-weight:600;display:flex;justify-content:space-between;gap:8px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
@@ -145,6 +155,8 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
 
 <!-- BERICHTE -->
 <section id="v-rep" class="hide">
+  <div class="seg" id="repTabs"><button data-t="month" class="on">Monatsbericht</button><button data-t="top">Top 3</button></div>
+  <div id="repMonthView">
   <div class="card">
     <h2>Monatsbericht</h2>
     <div class="row"><select id="repMonth" style="flex:1"></select></div>
@@ -156,6 +168,15 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     </div>
   </div>
   <div id="repBody"></div>
+  </div>
+  <div id="repTopView" class="hide">
+    <div class="card">
+      <h2>Top 3 je Strafe</h2>
+      <label>Zeitraum</label><select id="topRange"></select>
+      <p class="hint" style="margin-top:8px">Gezählt wird, wie oft jemand die Strafe bekommen hat. Bei Gleichstand entscheidet der Betrag. Überträge zählen nicht mit.</p>
+    </div>
+    <div id="topBody"></div>
+  </div>
 </section>
 
 <!-- KATALOG -->
@@ -513,7 +534,47 @@ function report(m){
   const sum=k=>rows.reduce((s,r)=>s+r[k],0);
   return {m,rows,cats,top,neu:sum("neuSum"),paid:sum("paidM"),open:sum("openEnd"),overdue:sum("overdue")};
 }
+let repTab="month";
+$("#repTabs").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;repTab=b.dataset.t;
+  document.querySelectorAll("#repTabs button").forEach(x=>x.classList.toggle("on",x===b));renderRep()};
+$("#topRange").onchange=()=>renderTop();
+function rankList(es,key){ // es: Einträge → [{pid,n,sum}] sortiert
+  const m={};es.forEach(e=>{const r=m[e.pid]||(m[e.pid]={pid:e.pid,n:0,sum:0});r.n+=1;r.sum+=e.amount});
+  const cmp=key==="sum"?(a,b)=>b.sum-a.sum||b.n-a.n:(a,b)=>b.n-a.n||b.sum-a.sum;
+  return Object.values(m).filter(r=>data.players.some(p=>p.id===r.pid&&!p.deleted)).sort(cmp).slice(0,3);
+}
+function podium(rows,unit){
+  const name=pid=>(data.players.find(p=>p.id===pid)||{}).name||"?";
+  return `<div class="podium">${rows.map((r,i)=>`<div class="prank"><span class="medal m${i+1}">${i+1}</span><span class="nm">${esc(name(r.pid))}</span><span class="ct">${unit==="sum"?eur(r.sum):`${r.n}× · ${eur(r.sum)}`}</span></div>`).join("")}</div>`;
+}
+function renderTop(){
+  const ms=months(),cur=$("#topRange").value||"all";
+  $("#topRange").innerHTML=`<option value="all">${seasonName()?"Ganze Saison "+esc(seasonName()):"Alles"}</option>`+ms.map(m=>`<option value="${m}">${monName(m)}</option>`).join("");
+  $("#topRange").value=[...$("#topRange").options].some(o=>o.value===cur)?cur:"all";
+  const range=$("#topRange").value;
+  const es=entries().filter(e=>e.cat!=="uebertrag"&&e.amount>=0&&(range==="all"||e.date.slice(0,7)===range));
+  if(!es.length){$("#topBody").innerHTML=`<div class="card hint">Im gewählten Zeitraum gibt es noch keine Strafen.</div>`;return}
+  const overall=rankList(es,"sum");
+  // Hervorgehobene Wertungen ganz oben
+  const FEAT=[
+    {title:"Phrasen",sub:"Phrasenspruch und Phrase Deluxe",ids:["o12","o13"]},
+    {title:"Föhn",sub:"Fön des Spiels",ids:["s9"]},
+    {title:"Bierfrevel",sub:"alle Strafen aus §6 Bier",ids:CATALOG.find(c=>c.id==="bier").items.map(i=>i.id)}
+  ];
+  const used=new Set(FEAT.flatMap(f=>f.ids));
+  let html=FEAT.map(f=>{const fe=es.filter(e=>f.ids.includes(e.item));
+    return `<div class="card"><h2>${esc(f.title)}</h2><p class="hint" style="margin:0">${esc(f.sub)}${fe.length?` · ${fe.length}× gesamt`:""}</p>${fe.length?podium(rankList(fe)):`<p class="hint" style="margin:8px 0 0">Noch niemand – sehr vorbildlich.</p>`}</div>`}).join("");
+  html+=`<div class="card"><h2>Strafenkönig</h2><p class="hint" style="margin:0">Die höchsten Summen im Zeitraum</p>${podium(overall,"sum")}</div>`;
+  html+=CATALOG.filter(c=>c.id!=="uebertrag").map(c=>{
+    const items=c.items.filter(it=>!used.has(it.id)).map(it=>{const ie=es.filter(e=>e.item===it.id);return ie.length?{it,ie,total:ie.length}:null}).filter(Boolean).sort((a,b)=>b.total-a.total);
+    if(!items.length)return "";
+    return `<div class="card"><h2>${esc(c.name)}</h2>${items.map(x=>`<div class="topitem"><div class="tn"><span>${esc(x.it.name)}</span><span class="hint">${x.total}× gesamt</span></div>${podium(rankList(x.ie))}</div>`).join("")}</div>`;
+  }).join("");
+  $("#topBody").innerHTML=html;
+}
 function renderRep(){
+  $("#repMonthView").classList.toggle("hide",repTab!=="month");$("#repTopView").classList.toggle("hide",repTab!=="top");
+  if(repTab==="top")return renderTop();
   const ms=months(),selEl=$("#repMonth"),cur=selEl.value&&ms.includes(selEl.value)?selEl.value:ms[0];
   selEl.innerHTML=ms.map(m=>`<option value="${m}" ${m===cur?"selected":""}>${monName(m)}</option>`).join("");
   const r=report(cur);
