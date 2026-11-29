@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-version" content="1.11.0">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -86,11 +87,14 @@ body.qb{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .quick button b{color:#fff;font-size:16px}.quick button span{font-size:13px;opacity:.85}
 #dlg{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .dlgbox{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:100%;max-width:440px}
-.dlgbox p{margin:0 0 14px;color:var(--mute)}
+.dlgbox p{margin:0 0 14px;color:var(--mute);white-space:pre-line}
 #dlgBtns{display:grid;gap:8px}#dlgBtns button{width:100%}
 #dlgBtns .opt{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:10px 14px;min-height:56px;line-height:1.3}
 #dlgBtns .opt small{display:block;font-weight:400;opacity:.85}
 .credit{color:var(--ok)}
+#updBar{position:sticky;top:calc(68px + env(safe-area-inset-top));z-index:4;background:var(--or);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:14px;font-weight:600}
+#updBar span{flex:1}#updBar button{background:#fff;color:var(--or);font-weight:700;min-height:36px}
+.vlog h3{font-size:15px;margin:10px 0 2px}.vlog ul{margin:0 0 6px;padding-left:18px;font-size:14px}.vlog .d{color:var(--mute);font-size:12px;font-weight:400}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
@@ -101,6 +105,7 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
 </head>
 <body>
 <header><img src="logo.png" alt="Winfried Huttrop" class="logo"><h1>Strafenkasse</h1><button id="syncBtn">Offline</button></header>
+<div id="updBar" class="hide"><span id="updText"></span><button id="updBtn">Aktualisieren</button></div>
 <main>
 
 <!-- ERFASSEN -->
@@ -212,6 +217,11 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
 
 <!-- EINSTELLUNGEN -->
 <section id="v-set" class="hide">
+  <div class="card">
+    <h2>Über die App</h2>
+    <div class="row" style="flex-wrap:nowrap"><span style="flex:1">Version <b id="verNow"></b></span><button class="sec small" id="verCheck">Nach Updates suchen</button></div>
+    <details style="margin-top:8px"><summary>Was ist neu?</summary><div class="vlog" id="vlog"></div></details>
+  </div>
   <div class="card">
     <h2>Mitspieler</h2>
     <div class="row"><input id="newPlayer" placeholder="Name" style="flex:1"><button class="sec" id="addPlayer">Hinzufügen</button></div>
@@ -1019,11 +1029,62 @@ $("#syncBtn").onclick=()=>ls.get("sk_tok",null)?sync():show("set");
 window.addEventListener("online",sync);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 
+/* ---------- Version & Updates ---------- */
+const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
+const CHANGELOG=[
+ ["1.11.0","29.11.2026",["Versionsnummern, „Was ist neu?“ und Hinweis bei neuen Updates"]],
+ ["1.10.0","29.11.2026",["Auslagen erfassen (z. B. Bierwart kauft Bier) – als Guthaben oder Spende","Überzahlungen werden als Guthaben oder Spende verbucht","Guthaben mit Strafen verrechnen oder auszahlen"]],
+ ["1.9.0","29.11.2026",["Schnellzugriff für Phrase und Phrase Deluxe"]],
+ ["1.8.1","29.11.2026",["Kompakte, aufklappbare Mitspielerliste in den Optionen"]],
+ ["1.8.0","29.11.2026",["Berichte: neuer Reiter Top 3 mit Phrasen, Föhn, Bierfrevel und Strafenkönig"]],
+ ["1.7.0","29.11.2026",["Neue Saison starten (mit Übertrag und Backup)","Alle Daten löschen","Übertrag beim Erfassen ausgeblendet"]],
+ ["1.6.0","29.11.2026",["Monatsbericht direkt als PDF – ohne Drucken, auch offline"]],
+ ["1.5.0","29.11.2026",["Erfassen: erst Strafe wählen, dann Spieler"]],
+ ["1.4.2","29.11.2026",["Neues W!N-Fried-Logo als Icon und in der Kopfzeile"]],
+ ["1.4.1","29.11.2026",["Huttrop-Logo als App-Icon"]],
+ ["1.4.0","29.11.2026",["Als App installierbar, funktioniert offline","Einladungslink einfügen (iPhone)","Eintragen-Leiste unten"]],
+ ["1.3.0","29.11.2026",["Teilzahlungen","Monatsberichte"]],
+ ["1.2.0","29.11.2026",["Einladungslink und QR-Code – weitere Geräte ohne Dropbox-Anmeldung"]],
+ ["1.1.1","29.11.2026",["Dropbox-App-Key fest eingebaut"]],
+ ["1.1.0","29.11.2026",["Alten Stand aus der Excel-Liste importieren"]],
+ ["1.0.0","29.11.2026",["Erste Version: Strafenkatalog, Strafen pro Spieler nach Kategorie, Dropbox-Sync"]]
+];
+const vparts=v=>{const m=String(v||"").match(/^(\d+)\.(\d+)(?:\.(\d+))?$/);return m?[+m[1],+m[2],+(m[3]||0)]:[0,0,0]};
+const vnewer=(a,b)=>{const x=vparts(a),y=vparts(b);for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i]}return false};
+function renderVersion(){
+  $("#verNow").textContent=APP_VERSION;
+  $("#vlog").innerHTML=CHANGELOG.map(([v,d,items])=>`<h3>${esc(v)} <span class="d">${esc(d)}</span></h3><ul>${items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`).join("");
+}
+let remoteVersion=null;
+async function checkUpdate(manual){
+  if(location.protocol!=="https:"&&location.protocol!=="http:"){if(manual)toast("Update-Prüfung nur online möglich");return}
+  try{const r=await fetch("index.html?v="+Date.now(),{cache:"no-store"});const t=await r.text();
+    const m=t.match(/<meta name="app-version" content="([^"]+)"/);remoteVersion=m?m[1]:null;
+    if(remoteVersion&&vnewer(remoteVersion,APP_VERSION)){$("#updText").textContent=`Version ${remoteVersion} ist verfügbar`;$("#updBar").classList.remove("hide")}
+    else if(manual)toast(`Du hast die neueste Version (${APP_VERSION})`);
+  }catch{if(manual)toast("Keine Verbindung – später nochmal versuchen")}
+}
+$("#updBtn").onclick=async()=>{
+  $("#updBtn").textContent="Lädt …";
+  try{if(navigator.serviceWorker){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.update().catch(()=>{})))}
+    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch{}
+  location.reload();
+};
+$("#verCheck").onclick=()=>checkUpdate(true);
+function showWhatsNew(){
+  const seen=ls.get("sk_seenVersion",null);ls.set("sk_seenVersion",APP_VERSION);
+  if(!seen||!vnewer(APP_VERSION,seen))return;
+  const items=CHANGELOG.filter(([v])=>vnewer(v,seen)).flatMap(([,,i])=>i).slice(0,6);
+  setTimeout(()=>ask(`Neu in Version ${APP_VERSION}`,items.map(i=>"• "+i).join("\n"),[{label:"Alles klar",cancel:true,value:1}]),600);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate(false)});
+
 /* ---------- Start ---------- */
 function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:renderCat,set:renderSet,rep:renderRep})[view]()}
 render();
 handleJoin();
 handleRedirect().then(sync);
+renderVersion();showWhatsNew();setTimeout(()=>checkUpdate(false),1500);
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
