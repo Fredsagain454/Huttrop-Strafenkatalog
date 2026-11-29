@@ -26,5 +26,18 @@ Web-App für den Strafenkatalog („Der kleine Strafenführer“, Rev. 3). Straf
 
 Alle, die Strafen eintragen sollen, melden sich mit demselben Dropbox-Konto an. Es gibt keinen Server; die Zugangsdaten bleiben im Browser des jeweiligen Geräts.
 
-## Tipp fürs Handy
-Seite im Browser öffnen → „Zum Home-Bildschirm hinzufügen“. Dann startet sie wie eine App.
+## Aufs Handy bringen
+- **Android (Chrome):** Seite öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- **iPhone (Safari):** Seite öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.
+
+Die App funktioniert danach auch offline; Einträge werden beim nächsten Netz synchronisiert.
+
+## Weitere Geräte verbinden (ohne Dropbox-Anmeldung)
+1. Der Kassenwart verbindet sich einmal mit Dropbox (Optionen → „Selbst mit Dropbox anmelden“).
+2. Unter Optionen erscheint dann ein QR-Code / Einladungslink.
+3. Andere öffnen den Link – fertig.
+
+**iPhone mit App auf dem Home-Bildschirm:** Die Home-Bildschirm-App hat einen eigenen Speicher, getrennt von Safari. Deshalb den Einladungslink kopieren und in der App unter **Optionen → Einladungslink einfügen** einsetzen.
+Das gilt auch für den Kassenwart: in Safari bei Dropbox anmelden, dort den Einladungslink kopieren und in der Home-Bildschirm-App einfügen.
+
+Wer den Link hat, kann eintragen und löschen – nur an Berechtigte weitergeben. Widerrufen: in Dropbox unter Einstellungen → Verbundene Apps „Strafenkatalog“ entfernen und neu verbinden.

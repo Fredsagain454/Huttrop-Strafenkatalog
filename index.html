@@ -2,18 +2,29 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12305a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
 <title>Strafenkasse</title>
 <style>
 :root{--navy:#12305a;--navy2:#1d4580;--or:#f08a00;--bg:#f3f5f9;--card:#fff;--ink:#16202e;--mute:#667085;--line:#dfe3ea;--ok:#1f8a4c;--bad:#c4321f}
 @media(prefers-color-scheme:dark){:root{--bg:#0d1420;--card:#172131;--ink:#e8edf4;--mute:#97a3b6;--line:#2a3648}}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active{opacity:.7}
+main{padding-left:max(14px,env(safe-area-inset-left))!important;padding-right:max(14px,env(safe-area-inset-right))!important}
+textarea{font-size:15px;resize:vertical}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header h1{font-size:20px;margin:0;flex:1}
+header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 #syncBtn{background:none;border:1px solid #ffffff55;color:#fff;border-radius:20px;padding:6px 12px;font-size:13px}
 #syncBtn.ok{border-color:#7fe0a5}#syncBtn.err{border-color:#ff9b8a}
 main{max-width:760px;margin:0 auto;padding:14px}
@@ -24,7 +35,7 @@ input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;b
 button{font:inherit;cursor:pointer;border-radius:10px;border:0;min-height:44px;padding:0 16px}
 .pri{background:var(--or);color:#fff;font-weight:600;width:100%;margin-top:14px}
 .sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
-.small{min-height:34px;padding:0 10px;font-size:14px}
+.small{min-height:40px;padding:0 12px;font-size:14px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;min-height:38px;padding:0 14px;font-size:15px}
@@ -47,8 +58,14 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 tr.isPaid td{color:var(--mute);text-decoration:line-through}
 details summary{cursor:pointer;padding:8px 0;font-weight:600;display:flex;justify-content:space-between}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;background:none;color:var(--mute);font-size:13px;min-height:60px;border-radius:0}
+nav button{flex:1;background:none;color:var(--mute);font-size:12.5px;min-height:58px;border-radius:0;padding:0 2px;white-space:nowrap}
 nav button.on{color:var(--or);font-weight:700}
+#quickBar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));z-index:6;box-shadow:0 -4px 14px #0003}
+#quickBar .qt{flex:1;font-size:14px;line-height:1.3;overflow:hidden}
+#quickBar .qt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#quickBar button{background:var(--or);color:#fff;font-weight:700;flex:none}
+body.qb .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+body.qb{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
@@ -146,12 +163,19 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
   <div class="card">
     <h2>Dropbox</h2>
     <div id="dbxState" class="hint"></div>
+    <div id="joinBox">
+      <label>Einladungslink einfügen</label>
+      <div class="row"><input id="joinInput" placeholder="Link vom Kassenwart einfügen" autocomplete="off" style="flex:1"><button class="sec" id="joinBtn">Verbinden</button></div>
+      <p class="hint">Auf dem iPhone: Hast du die App auf den Homebildschirm gelegt, den Link hier einfügen statt ihn in Safari zu öffnen.</p>
+    </div>
+    <details style="margin-top:8px"><summary>Selbst mit Dropbox anmelden (Kassenwart)</summary>
     <label>Dropbox App-Key</label><input id="appKey" placeholder="z. B. abc123xyz" autocomplete="off">
     <label>Datei in Dropbox</label><input id="dbxPath" value="/strafen.json">
     <div class="row" style="margin-top:12px">
       <button class="pri" id="connectBtn" style="margin:0;flex:1">Mit Dropbox verbinden</button>
       <button class="sec" id="disconnectBtn">Trennen</button>
     </div>
+    </details>
     <div id="inviteBox" class="hide" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
       <h2>Weitere Geräte verbinden</h2>
       <p class="hint">Wer diesen Link öffnet oder den QR-Code scannt, ist sofort verbunden, ohne Dropbox-Anmeldung. Nur an Leute geben, die eintragen dürfen.</p>
@@ -215,6 +239,7 @@ Niklas Nadolny; 0; 550</textarea>
   <button data-v="cat">Katalog</button>
   <button data-v="set">Optionen</button>
 </nav>
+<div id="quickBar" class="hide"><div class="qt"><b id="qbItem"></b><span id="qbInfo"></span></div><button id="qbSave">Eintragen</button></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -297,7 +322,7 @@ const paidOf=pid=>entries().filter(e=>e.pid===pid&&e.paid).reduce((s,e)=>s+e.amo
 
 /* ---------- Navigation ---------- */
 let view="add";
-function show(v){view=v;["add","list","player","rep","cat","set"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
+function show(v){view=v;setTimeout(updQuick);["add","list","player","rep","cat","set"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v||(v==="player"&&b.dataset.v==="list")));
   render();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
@@ -308,11 +333,20 @@ function renderAdd(){
   const ps=players();
   $("#pChips").innerHTML=ps.length?ps.map(p=>`<button class="chip ${sel.has(p.id)?"on":""}" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join(""):`<span class="hint">Noch keine Mitspieler – unter „Einstellungen“ anlegen.</span>`;
   $("#selInfo").textContent=sel.size?`${sel.size} ausgewählt`:"";
+  updQuick();
   const q=$("#search").value.trim().toLowerCase();
   $("#catChips").classList.toggle("hide",!!q);
   $("#catChips").innerHTML=CATALOG.map(c=>`<button class="chip ${c.id===curCat?"on":""}" data-c="${c.id}">${esc(c.name)}</button>`).join("");
   const list=q?Object.values(ITEMS).filter(i=>i.name.toLowerCase().includes(q)):CATALOG.find(c=>c.id===curCat).items;
   $("#itemList").innerHTML=list.map(i=>`<button class="item ${curItem&&curItem.id===i.id?"on":""}" data-i="${i.id}"><span>${esc(i.name)}${q?`<br><span class="hint">${esc(CATNAME[i.cat])}</span>`:""}</span><span class="amt">${priceLabel(i)}</span></button>`).join("")||`<span class="hint">Nichts gefunden.</span>`;
+}
+function updQuick(){
+  const on=view==="add"&&!!curItem;
+  $("#quickBar").classList.toggle("hide",!on);document.body.classList.toggle("qb",on);
+  if(!on)return;
+  $("#qbItem").textContent=curItem.name;
+  const a=curItem.pct?"15 % vom Offenen":curItem.kiste?"1 Kiste":eur(+$("#amount").value||0);
+  $("#qbInfo").textContent=sel.size?`${sel.size===1?players().find(p=>sel.has(p.id))?.name:sel.size+" Spieler"} · ${a}`:"Noch kein Spieler gewählt";
 }
 function priceLabel(i){
   if(i.kiste)return "1 Kiste"; if(i.free)return "frei"; if(i.pct)return i.pct+" %";
@@ -334,7 +368,7 @@ function pickItem(id){
   updAmount();
   if(i.team&&sel.size===0){players().forEach(p=>sel.add(p.id));toast("„Alle zahlen“ – alle ausgewählt")}
   renderAdd();
-  $("#detailCard").scrollIntoView({behavior:"smooth",block:"start"});
+  if(i.per||i.free)$("#detailCard").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function updAmount(){
   const i=curItem;if(!i)return;
@@ -343,7 +377,9 @@ function updAmount(){
   $("#amount").placeholder=i.pct?"wird je Spieler berechnet":"";
   if(i.kiste)$("#note").value=$("#note").value||"1 Kiste";
 }
-$("#qty").oninput=updAmount;
+$("#qty").oninput=()=>{updAmount();updQuick()};
+$("#amount").oninput=updQuick;
+$("#qbSave").onclick=()=>$("#saveBtn").click();
 $("#pChips").onclick=e=>{const b=e.target.closest("[data-id]");if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);renderAdd()};
 $("#selAll").onclick=()=>{players().forEach(p=>sel.add(p.id));renderAdd()};
 $("#selNone").onclick=()=>{sel.clear();renderAdd()};
@@ -360,7 +396,7 @@ $("#saveBtn").onclick=()=>{
     data.entries.push({id:uid(),pid,item:i.id,cat:i.cat,label:i.name,qty,amount,date:$("#date").value||today(),note:$("#note").value.trim(),paid:false,ts});n++});
   save();toast(`${n} × „${i.name}“ eingetragen`);
   sel.clear();curItem=null;$("#note").value="";$("#search").value="";$("#dTitle").textContent="Strafe wählen";$("#amount").value="";$("#qtyWrap").classList.add("hide");
-  renderAdd();window.scrollTo({top:0,behavior:"smooth"});
+  renderAdd();updQuick();window.scrollTo({top:0,behavior:"smooth"});
 };
 
 /* ---------- Übersicht ---------- */
@@ -495,7 +531,7 @@ function renderSet(){
   const t=ls.get("sk_tok",null);
   $("#dbxState").textContent=t?"Verbunden. Daten werden automatisch synchronisiert.":"Nicht verbunden – Daten liegen nur auf diesem Gerät.";
   $("#disconnectBtn").classList.toggle("hide",!t);
-  $("#inviteBox").classList.toggle("hide",!t);if(t)renderInvite();
+  $("#inviteBox").classList.toggle("hide",!t);$("#joinBox").classList.toggle("hide",!!t);if(t)renderInvite();
 }
 $("#addPlayer").onclick=()=>{const n=$("#newPlayer").value.trim();if(!n)return;
   if(players().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Gibt's schon");
@@ -563,11 +599,12 @@ function renderInvite(){
   if(window.QRCode)return draw();
   const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";sc.onload=draw;sc.onerror=()=>box.textContent="QR-Code offline nicht verfügbar – Link verwenden.";document.head.appendChild(sc);
 }
+$("#joinBtn").onclick=()=>{if(handleJoin($("#joinInput").value)){$("#joinInput").value="";renderSet();sync()}else toast("Das ist kein gültiger Einladungslink")};
 $("#copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl());toast("Link kopiert")}catch{toast("Kopieren nicht möglich")}};
 $("#shareInvite").onclick=async()=>{const url=inviteUrl();if(navigator.share){try{await navigator.share({title:"Strafenkasse",text:"Strafenkasse – hier öffnen, dann bist du verbunden:",url})}catch{}}else{$("#copyInvite").click()}};
-function handleJoin(){
-  const m=location.hash.match(/^#join=(.+)$/);if(!m)return false;
-  history.replaceState(null,"",redirectUri());
+function handleJoin(text){
+  const m=(text!=null?String(text).trim():location.hash).match(/#join=([^\s#]+)/);if(!m)return false;
+  if(text==null)history.replaceState(null,"",redirectUri());
   try{const j=JSON.parse(atob(decodeURIComponent(m[1])));
     if(j.k)ls.set("sk_appkey",j.k);if(j.p)ls.set("sk_path",j.p);
     ls.set("sk_tok",{access:"",refresh:j.r,exp:0});ls.set("sk_rev",null);toast("Gerät verbunden");return true}
@@ -642,6 +679,8 @@ function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:render
 render();
 handleJoin();
 handleRedirect().then(sync);
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>
 </body>
