@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.13.0">
+<meta name="app-version" content="1.13.1">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -292,7 +292,7 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     <h2>Verzugszinsen</h2>
     <label class="switch"><input type="checkbox" id="zinsOn"><span class="sl"></span><span>Verzugszinsen automatisch eintragen</span></label>
     <label class="switch"><input type="checkbox" id="zinsUeb"><span class="sl"></span><span>Auch auf Überträge (alter Stand)</span></label>
-    <p class="hint" style="margin-bottom:0">Nach §9: Sobald der Monatsbericht erstellt wird (<b>Bild, PDF, Text oder Teilen</b>), gilt der Stand als bekanntgegeben – ab dann hat jeder 5 Tage Zeit. Ist danach noch etwas offen, trägt die App einmalig 15 % darauf ein: aufgerundet auf volle Euro, keine Zinsen auf Zinsen. Gilt für alle Geräte.</p>
+    <p class="hint" style="margin-bottom:0">Nach §9: Sobald der Monatsbericht erstellt wird (<b>Bild, PDF, Text oder Teilen</b>), gilt der Stand als bekanntgegeben – ab dann hat jeder 5 Tage Zeit. Ist danach noch etwas offen, trägt die App 15 % auf die <b>gesamte offene Summe</b> ein – jeden Monat erneut, solange nicht gezahlt wird. Aufgerundet auf volle Euro; bereits berechnete Zinsen werden nicht mitverzinst. Gilt für alle Geräte.</p>
   </div>
   <div class="card">
     <h2>Saison</h2>
@@ -1077,7 +1077,6 @@ const deadlineOf=M=>{const a=announced()[M];return a?addDays(a,5):null}; // letz
 function applyInterest(){
   if(!zinsOn())return 0;
   const t=today(),ts=Date.now();let added=0;
-  const covered=new Set(data.entries.filter(e=>e.item==="z2"&&e.covers).flatMap(e=>e.covers));
   for(const [M,annDate] of Object.entries(announced()).sort()){
     const last=addDays(annDate,5);if(t<=last)continue; // Frist läuft noch
     const end=M+"-31";
@@ -1087,12 +1086,13 @@ function applyInterest(){
       for(const [pre,filt,suffix] of groups){
         const id=`zins-${pre}${p.id}-${M}`;
         if(data.entries.some(e=>e.id===id))continue; // schon eingetragen (oder bewusst gelöscht)
-        const base=entries().filter(e=>e.pid===p.id&&e.item!=="z2"&&e.amount>0&&e.date<=end&&!covered.has(e.id)&&filt(e)
+        // jeden Monat neu: 15 % auf ALLE dann noch offenen Strafen (bisherige Zinsen selbst ausgenommen)
+        const base=entries().filter(e=>e.pid===p.id&&e.item!=="z2"&&e.amount>0&&e.date<=end&&filt(e)
           &&(!e.paid||(e.paidDate&&e.paidDate>last)));
         const open=base.reduce((s2,e)=>s2+e.amount,0);
         if(open<=0)continue;
         data.entries.push({id,pid:p.id,item:"z2",cat:"zahlung",label:`Verzugszinsen 15 %${suffix} (Bericht ${monName(M)})`,qty:1,amount:Math.max(1,Math.ceil(open*0.15)),date:addDays(last,1),note:`automatisch · Frist bis ${fmtD(last)}`,covers:base.map(e=>e.id),paid:false,paidDate:null,ts});
-        base.forEach(e=>covered.add(e.id));added++;
+        added++;
       }
     }
   }
@@ -1112,6 +1112,7 @@ $("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();rend
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.13.1","29.11.2026",["Verzugszinsen jeden Monat auf die gesamte offene Summe"]],
  ["1.13.0","29.11.2026",["Verzugszinsen automatisch eintragen – Schalter in den Optionen","Frist: 5 Tage ab Bekanntgabe – sobald der Monatsbericht erstellt wird"]],
  ["1.12.1","29.11.2026",["Bericht als Bild ohne Gesamtsummen"]],
  ["1.12.0","29.11.2026",["Monatsbericht als Bild – wird in WhatsApp direkt angezeigt"]],
