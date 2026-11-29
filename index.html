@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.13.3">
+<meta name="app-version" content="1.13.4">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -231,12 +231,6 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     <details style="margin-top:8px"><summary>Was ist neu?</summary><div class="vlog" id="vlog"></div></details>
   </div>
   <div class="card">
-    <h2>Verzugszinsen</h2>
-    <label class="switch"><input type="checkbox" id="zinsOn"><span class="sl"></span><span>Verzugszinsen automatisch eintragen</span></label>
-    <label class="switch"><input type="checkbox" id="zinsUeb"><span class="sl"></span><span>Auch auf Überträge (alter Stand)</span></label>
-    <p class="hint" style="margin-bottom:0">Nach §9: Sobald der Monatsbericht erstellt wird (<b>Bild, PDF, Text oder Teilen</b>), gilt der Stand als bekanntgegeben – ab dann hat jeder 5 Tage Zeit. Ist danach noch etwas offen, trägt die App 15 % auf die <b>gesamte offene Summe</b> ein – jeden Monat erneut, solange nicht gezahlt wird. Aufgerundet auf volle Euro; bereits berechnete Zinsen werden nicht mitverzinst. Gilt für alle Geräte.</p>
-  </div>
-  <div class="card">
     <h2>Mitspieler</h2>
     <div class="row"><input id="newPlayer" placeholder="Name" style="flex:1"><button class="sec" id="addPlayer">Hinzufügen</button></div>
     <details id="plDetails" style="margin-top:10px"><summary><span>Alle Mitspieler</span><span class="hint" id="plCount"></span></summary>
@@ -247,6 +241,12 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
       <div class="plgrid" id="playerTable"></div>
       <p class="hint" style="margin:8px 0 0">Namen antippen zum Umbenennen oder Entfernen.</p>
     </details>
+  </div>
+  <div class="card">
+    <h2>Verzugszinsen</h2>
+    <label class="switch"><input type="checkbox" id="zinsOn"><span class="sl"></span><span>Verzugszinsen automatisch eintragen</span></label>
+    <label class="switch"><input type="checkbox" id="zinsUeb"><span class="sl"></span><span>Auch auf Überträge (alter Stand)</span></label>
+    <p class="hint" style="margin-bottom:0">Nach §9: Sobald der Monatsbericht erstellt wird (<b>Bild, PDF, Text oder Teilen</b>), gilt der Stand als bekanntgegeben – ab dann hat jeder 5 Tage Zeit. Ist danach noch etwas offen, trägt die App 15 % auf die <b>gesamte offene Summe</b> ein – jeden Monat erneut, solange nicht gezahlt wird. Aufgerundet auf volle Euro; bereits berechnete Zinsen werden nicht mitverzinst. Gilt für alle Geräte.</p>
   </div>
   <div class="card">
     <h2>Dropbox</h2>
@@ -1112,6 +1112,7 @@ $("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();rend
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.13.4","29.11.2026",["Optionen: Verzugszinsen unter Mitspieler"]],
  ["1.13.3","29.11.2026",["Optionen: Verzugszinsen direkt unter „Über die App“"]],
  ["1.13.2","29.11.2026",["Optionen neu sortiert: Verzugszinsen und Saison direkt unter Dropbox"]],
  ["1.13.1","29.11.2026",["Verzugszinsen jeden Monat auf die gesamte offene Summe"]],
