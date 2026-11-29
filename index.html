@@ -118,7 +118,7 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
 <!-- ÜBERSICHT -->
 <section id="v-list" class="hide">
   <div class="card">
-    <div class="hint">Offen in der Kasse</div>
+    <div class="hint">Offen in der Kasse<span id="seasonTag"></span></div>
     <div class="total" id="sumOpen">0 €</div>
     <div class="hint" id="sumPaid"></div>
   </div>
@@ -237,6 +237,20 @@ Niklas Nadolny; 0; 550</textarea>
     </div>
     <p class="hint">Alles wird auch lokal auf dem Gerät gespeichert, Eintragen geht also offline. Beim nächsten Sync wird zusammengeführt.</p>
   </div>
+  <div class="card">
+    <h2>Saison</h2>
+    <p>Aktuelle Saison: <b id="seasonNow">–</b></p>
+    <label>Name der neuen Saison</label><input id="seasonName" placeholder="z. B. 2026/27">
+    <label class="row" style="color:var(--ink);font-size:15px;gap:10px;margin-top:12px"><input type="checkbox" id="seasonCarry" checked style="width:22px;height:22px;flex:none"> Offene Beträge in die neue Saison übernehmen</label>
+    <p class="hint">Vorher wird automatisch ein Backup gespeichert (auf dem Gerät und, wenn verbunden, in der Dropbox unter <code>/archiv</code>). Mitspieler bleiben erhalten, alle Strafen der alten Saison werden abgeschlossen.</p>
+    <button class="pri" id="seasonBtn">Neue Saison starten</button>
+  </div>
+  <div class="card" style="border-color:var(--bad)">
+    <h2 style="color:var(--bad)">Alle Daten löschen</h2>
+    <p class="hint">Löscht alle Mitspieler und Strafen – auf allen verbundenen Geräten. Vorher wird automatisch ein Backup gespeichert.</p>
+    <label>Zum Bestätigen <b>LÖSCHEN</b> eintippen</label><input id="wipeConfirm" autocomplete="off" autocapitalize="characters">
+    <button class="pri" id="wipeBtn" style="background:var(--bad)">Alle Daten löschen</button>
+  </div>
 </section>
 </main>
 
@@ -256,7 +270,7 @@ Niklas Nadolny; 0; 550</textarea>
    r = Betrag, per = Einheit (dann r je Einheit), base = Grundbetrag, team = "alle zahlen",
    kiste = Kiste statt Geld, free = Betrag frei, pct = Prozent der offenen Summe */
 const CATALOG = [
- {id:"uebertrag",name:"Übertrag (alte Liste)",items:[["u1","Übertrag alter Stand",0,{free:true}]]},
+ {id:"uebertrag",name:"Übertrag",items:[["u1","Übertrag alter Stand",0,{free:true}]]},
  {id:"trikots",name:"§2 Trikots",items:[
   ["t1","Trikots fehlen am Treffpunkt",5],["t2","Trikots zum Anpfiff nicht da",25],
   ["t3","Keine Vereinssocken beim Spiel",5],["t4","Spielgeld pro Spiel",10,{note:"Bei Teilnahme an der Mannschaftsfahrt wird's zurückgezahlt (*1/*4)"}],
@@ -323,7 +337,8 @@ const players=()=>data.players.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCo
 const entries=()=>data.entries.filter(e=>!e.deleted);
 function merge(a,b){ // pro Datensatz gewinnt der neuere Zeitstempel
   const m=(x,y)=>{const map=new Map();[...x,...y].forEach(r=>{const o=map.get(r.id);if(!o||(r.ts||0)>(o.ts||0))map.set(r.id,r)});return [...map.values()]};
-  return {players:m(a.players||[],b.players||[]),entries:m(a.entries||[],b.entries||[])};
+  const ma=a.meta||{},mb=b.meta||{};
+  return {players:m(a.players||[],b.players||[]),entries:m(a.entries||[],b.entries||[]),meta:(ma.ts||0)>=(mb.ts||0)?ma:mb};
 }
 const openOf=pid=>entries().filter(e=>e.pid===pid&&!e.paid).reduce((s,e)=>s+e.amount,0);
 const paidOf=pid=>entries().filter(e=>e.pid===pid&&e.paid).reduce((s,e)=>s+e.amount,0);
@@ -348,8 +363,8 @@ function renderAdd(){
   updQuick();
   const q=$("#search").value.trim().toLowerCase();
   $("#catChips").classList.toggle("hide",!!q);
-  $("#catChips").innerHTML=CATALOG.map(c=>`<button class="chip ${c.id===curCat?"on":""}" data-c="${c.id}">${esc(c.name)}</button>`).join("");
-  const list=q?Object.values(ITEMS).filter(i=>i.name.toLowerCase().includes(q)):CATALOG.find(c=>c.id===curCat).items;
+  $("#catChips").innerHTML=CATALOG.filter(c=>c.id!=="uebertrag").map(c=>`<button class="chip ${c.id===curCat?"on":""}" data-c="${c.id}">${esc(c.name)}</button>`).join("");
+  const list=q?Object.values(ITEMS).filter(i=>i.cat!=="uebertrag"&&i.name.toLowerCase().includes(q)):CATALOG.find(c=>c.id===curCat).items;
   $("#itemList").innerHTML=list.map(i=>`<button class="item ${curItem&&curItem.id===i.id?"on":""}" data-i="${i.id}"><span>${esc(i.name)}${q?`<br><span class="hint">${esc(CATNAME[i.cat])}</span>`:""}</span><span class="amt">${priceLabel(i)}</span></button>`).join("")||`<span class="hint">Nichts gefunden.</span>`;
 }
 function updQuick(){
@@ -413,7 +428,10 @@ $("#saveBtn").onclick=()=>{
 };
 
 /* ---------- Übersicht ---------- */
+const seasonName=()=>(data.meta&&data.meta.season)||"";
+function defaultSeason(){const d=new Date(),y=d.getFullYear(),s=d.getMonth()>=6?y:y-1;return `${s}/${String(s+1).slice(2)}`}
 function renderList(){
+  $("#seasonTag").textContent=seasonName()?" · Saison "+seasonName():"";
   const ps=players().map(p=>({...p,open:openOf(p.id),paid:paidOf(p.id)})).sort((a,b)=>b.open-a.open||a.name.localeCompare(b.name,"de"));
   const tot=ps.reduce((s,p)=>s+p.open,0),max=Math.max(1,...ps.map(p=>p.open));
   $("#sumOpen").textContent=eur(tot);
@@ -632,12 +650,14 @@ $("#repCsv").onclick=()=>{
 
 /* ---------- Katalog ---------- */
 function renderCat(){
-  $("#catalogView").innerHTML=CATALOG.map(c=>`<div class="card"><h2>${esc(c.name)}</h2><table>${c.items.map(i=>`<tr><td>${esc(i.name)}${i.team?' <span class="hint">· alle zahlen</span>':""}${i.note?`<br><span class="hint">${esc(i.note)}</span>`:""}</td><td class="n">${priceLabel(i)}${i.per?" "+esc(i.per):""}</td></tr>`).join("")}</table></div>`).join("")+
+  $("#catalogView").innerHTML=CATALOG.filter(c=>c.id!=="uebertrag").map(c=>`<div class="card"><h2>${esc(c.name)}</h2><table>${c.items.map(i=>`<tr><td>${esc(i.name)}${i.team?' <span class="hint">· alle zahlen</span>':""}${i.note?`<br><span class="hint">${esc(i.note)}</span>`:""}</td><td class="n">${priceLabel(i)}${i.per?" "+esc(i.per):""}</td></tr>`).join("")}</table></div>`).join("")+
   `<p class="hint">Nach „Der kleine Strafenführer“, Rev. 3. Offene Strafen bis Monatsende begleichen, sonst 15 % Verzugszinsen. Guthaben gibt es nicht.</p>`;
 }
 
 /* ---------- Einstellungen ---------- */
 function renderSet(){
+  $("#seasonNow").textContent=seasonName()||"noch nicht benannt";
+  if(!$("#seasonName").value)$("#seasonName").placeholder="z. B. "+defaultSeason();
   $("#playerTable").innerHTML=players().map(p=>`<tr><td>${esc(p.name)}</td><td class="n"><button class="sec small" data-ren="${esc(p.id)}">Umbenennen</button> <button class="sec small" data-rm="${esc(p.id)}">Entfernen</button></td></tr>`).join("");
   $("#appKey").value=appKey();$("#dbxPath").value=ls.get("sk_path","/strafen.json");
   $("#redirUri").textContent=redirectUri();
@@ -685,6 +705,39 @@ $("#importBtn").onclick=()=>{
     put("p",paid,true,"Übertrag alter Stand (bezahlt)");
   }
   save();renderSet();toast(`${np} Spieler neu, ${ne} Überträge eingetragen`);
+};
+async function archive(label){
+  const name=`strafen-backup-${label.replace(/[^A-Za-z0-9-]+/g,"-")}-${today()}.json`,json=JSON.stringify(data,null,1);
+  download(name,json,"application/json");
+  try{const tok=await token();if(tok&&navigator.onLine){
+    const r=await fetch("https://content.dropboxapi.com/2/files/upload",{method:"POST",headers:{Authorization:"Bearer "+tok,"Content-Type":"application/octet-stream","Dropbox-API-Arg":apiArg({path:"/archiv/"+name,mode:"add",autorename:true,mute:true})},body:json});
+    return r.ok}}catch{}
+  return false;
+}
+let seasonArm=false;
+$("#seasonBtn").onclick=async()=>{
+  const neu=($("#seasonName").value.trim()||defaultSeason()),alt=seasonName()||"Vorsaison",carryLabel=seasonName()?`Übertrag Saison ${seasonName()}`:"Übertrag aus der Vorsaison";
+  if(!seasonArm){seasonArm=true;$("#seasonBtn").textContent=`Wirklich Saison „${neu}“ starten?`;setTimeout(()=>{seasonArm=false;$("#seasonBtn").textContent="Neue Saison starten"},4000);return}
+  seasonArm=false;$("#seasonBtn").textContent="Neue Saison starten";
+  const inDbx=await archive(alt);
+  const ts=Date.now(),d=today(),carry=$("#seasonCarry").checked;
+  const open=Object.fromEntries(players().map(p=>[p.id,openOf(p.id)]));
+  data.entries.forEach(e=>{if(!e.deleted){e.deleted=true;e.ts=ts}});
+  let n=0;
+  if(carry)players().forEach(p=>{const a=Math.round(open[p.id]*100)/100;if(a>0){data.entries.push({id:uid(),pid:p.id,item:"u1",cat:"uebertrag",label:carryLabel,qty:1,amount:a,date:d,note:"offener Betrag aus der Vorsaison",paid:false,paidDate:null,ts});n++}});
+  data.meta={season:neu,ts};
+  $("#seasonName").value="";save();renderSet();
+  toast(`Saison ${neu} gestartet${carry?` · ${n} Überträge`:""}${inDbx?" · Backup in Dropbox":""}`);
+};
+$("#wipeBtn").onclick=async()=>{
+  if($("#wipeConfirm").value.trim().toUpperCase()!=="LÖSCHEN")return toast("Bitte LÖSCHEN eintippen");
+  const inDbx=await archive(seasonName()||"alles");
+  const ts=Date.now();
+  data.entries.forEach(e=>{if(!e.deleted){e.deleted=true;e.ts=ts}});
+  data.players.forEach(p=>{if(!p.deleted){p.deleted=true;p.ts=ts}});
+  data.meta={season:"",ts};
+  $("#wipeConfirm").value="";sel.clear();curItem=null;save();renderSet();
+  toast("Alle Daten gelöscht"+(inDbx?" · Backup in Dropbox":""));
 };
 $("#jsonBtn").onclick=()=>download("strafen-backup.json",JSON.stringify(data,null,1),"application/json");
 
@@ -782,7 +835,7 @@ async function sync(){
   }catch(e){console.log(e);setSync("Sync-Fehler","err")}
   finally{syncing=false}
 }
-const sortD=d=>({players:[...d.players].sort((a,b)=>a.id<b.id?-1:1),entries:[...d.entries].sort((a,b)=>a.id<b.id?-1:1)});
+const sortD=d=>({meta:d.meta||{},players:[...d.players].sort((a,b)=>a.id<b.id?-1:1),entries:[...d.entries].sort((a,b)=>a.id<b.id?-1:1)});
 $("#syncBtn").onclick=()=>ls.get("sk_tok",null)?sync():show("set");
 window.addEventListener("online",sync);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
