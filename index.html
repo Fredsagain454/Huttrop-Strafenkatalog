@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.13.1">
+<meta name="app-version" content="1.13.2">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -275,20 +275,6 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     </details>
   </div>
   <div class="card">
-    <h2>Alten Stand importieren</h2>
-    <p class="hint">Eine Zeile pro Spieler: <code>Name; bezahlt; offen</code>. Fehlende Spieler werden angelegt. Erneutes Importieren überschreibt den Übertrag, statt ihn doppelt einzutragen.</p>
-    <textarea id="importText" rows="6" placeholder="Max Mustermann; 20; 15&#10;Erika Beispiel; 0; 8"></textarea>
-    <button class="pri" id="importBtn">Importieren</button>
-  </div>
-  <div class="card">
-    <h2>Daten</h2>
-    <div class="row">
-      <button class="sec" id="csvBtn">CSV exportieren</button>
-      <button class="sec" id="jsonBtn">Backup (JSON)</button>
-    </div>
-    <p class="hint">Alles wird auch lokal auf dem Gerät gespeichert, Eintragen geht also offline. Beim nächsten Sync wird zusammengeführt.</p>
-  </div>
-  <div class="card">
     <h2>Verzugszinsen</h2>
     <label class="switch"><input type="checkbox" id="zinsOn"><span class="sl"></span><span>Verzugszinsen automatisch eintragen</span></label>
     <label class="switch"><input type="checkbox" id="zinsUeb"><span class="sl"></span><span>Auch auf Überträge (alter Stand)</span></label>
@@ -301,6 +287,20 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     <label class="row" style="color:var(--ink);font-size:15px;gap:10px;margin-top:12px"><input type="checkbox" id="seasonCarry" checked style="width:22px;height:22px;flex:none"> Offene Beträge in die neue Saison übernehmen</label>
     <p class="hint">Vorher wird automatisch ein Backup gespeichert (auf dem Gerät und, wenn verbunden, in der Dropbox unter <code>/archiv</code>). Mitspieler bleiben erhalten, alle Strafen der alten Saison werden abgeschlossen.</p>
     <button class="pri" id="seasonBtn">Neue Saison starten</button>
+  </div>
+  <div class="card">
+    <h2>Alten Stand importieren</h2>
+    <p class="hint">Eine Zeile pro Spieler: <code>Name; bezahlt; offen</code>. Fehlende Spieler werden angelegt. Erneutes Importieren überschreibt den Übertrag, statt ihn doppelt einzutragen.</p>
+    <textarea id="importText" rows="6" placeholder="Max Mustermann; 20; 15&#10;Erika Beispiel; 0; 8"></textarea>
+    <button class="pri" id="importBtn">Importieren</button>
+  </div>
+  <div class="card">
+    <h2>Daten</h2>
+    <div class="row">
+      <button class="sec" id="csvBtn">CSV exportieren</button>
+      <button class="sec" id="jsonBtn">Backup (JSON)</button>
+    </div>
+    <p class="hint">Alles wird auch lokal auf dem Gerät gespeichert, Eintragen geht also offline. Beim nächsten Sync wird zusammengeführt.</p>
   </div>
   <div class="card" style="border-color:var(--bad)">
     <h2 style="color:var(--bad)">Alle Daten löschen</h2>
@@ -1112,6 +1112,7 @@ $("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();rend
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.13.2","29.11.2026",["Optionen neu sortiert: Verzugszinsen und Saison direkt unter Dropbox"]],
  ["1.13.1","29.11.2026",["Verzugszinsen jeden Monat auf die gesamte offene Summe"]],
  ["1.13.0","29.11.2026",["Verzugszinsen automatisch eintragen – Schalter in den Optionen","Frist: 5 Tage ab Bekanntgabe – sobald der Monatsbericht erstellt wird"]],
  ["1.12.1","29.11.2026",["Bericht als Bild ohne Gesamtsummen"]],
