@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12305a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Strafenkasse">
+<title>Strafenkasse</title>
+<style>
+:root{--navy:#12305a;--navy2:#1d4580;--or:#f08a00;--bg:#f3f5f9;--card:#fff;--ink:#16202e;--mute:#667085;--line:#dfe3ea;--ok:#1f8a4c;--bad:#c4321f}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1420;--card:#172131;--ink:#e8edf4;--mute:#97a3b6;--line:#2a3648}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0;flex:1}
+#syncBtn{background:none;border:1px solid #ffffff55;color:#fff;border-radius:20px;padding:6px 12px;font-size:13px}
+#syncBtn.ok{border-color:#7fe0a5}#syncBtn.err{border-color:#ff9b8a}
+main{max-width:760px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:4px 0 10px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:10px;border:0;min-height:44px;padding:0 16px}
+.pri{background:var(--or);color:#fff;font-weight:600;width:100%;margin-top:14px}
+.sec{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.small{min-height:34px;padding:0 10px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;min-height:38px;padding:0 14px;font-size:15px}
+.chip.on{background:var(--navy2);border-color:var(--navy2);color:#fff}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.cats .chip{flex:none}
+.items{display:grid;gap:6px;margin-top:8px}
+.item{display:flex;justify-content:space-between;gap:10px;text-align:left;background:var(--bg);border:1px solid var(--line);color:var(--ink);padding:10px 12px;min-height:48px;align-items:center}
+.item.on{border-color:var(--or);box-shadow:0 0 0 2px var(--or) inset}
+.amt{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:var(--mute)}
+.total{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.plist{display:grid;gap:8px}
+.prow{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%;color:var(--ink);text-align:left}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--or)}
+.open{color:var(--bad)}.paid{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.isPaid td{color:var(--mute);text-decoration:line-through}
+details summary{cursor:pointer;padding:8px 0;font-weight:600;display:flex;justify-content:space-between}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;color:var(--mute);font-size:13px;min-height:60px;border-radius:0}
+nav button.on{color:var(--or);font-weight:700}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.hide{display:none!important}
+code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px;overflow-wrap:anywhere}
+ol{padding-left:20px}ol li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header><h1>Strafenkasse</h1><button id="syncBtn">Offline</button></header>
+<main>
+
+<!-- ERFASSEN -->
+<section id="v-add">
+  <div class="card">
+    <h2>Wer?</h2>
+    <div class="chips" id="pChips"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="sec small" id="selAll">Alle</button>
+      <button class="sec small" id="selNone">Keiner</button>
+      <span class="hint" id="selInfo"></span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Was?</h2>
+    <input id="search" placeholder="Strafe suchen …" autocomplete="off">
+    <div class="cats" id="catChips" style="margin-top:10px"></div>
+    <div class="items" id="itemList"></div>
+  </div>
+  <div class="card" id="detailCard">
+    <h2 id="dTitle">Strafe wählen</h2>
+    <div id="qtyWrap" class="hide"><label id="qtyLabel">Anzahl</label><input id="qty" type="number" inputmode="numeric" min="1" value="1"></div>
+    <label>Betrag pro Person (€)</label><input id="amount" type="number" inputmode="decimal" step="0.5" min="0">
+    <div class="row" style="gap:12px">
+      <div style="flex:1"><label>Datum</label><input id="date" type="date"></div>
+    </div>
+    <label>Notiz (optional)</label><input id="note" placeholder="z. B. Spiel gegen …">
+    <button class="pri" id="saveBtn">Strafe eintragen</button>
+  </div>
+</section>
+
+<!-- ÜBERSICHT -->
+<section id="v-list" class="hide">
+  <div class="card">
+    <div class="hint">Offen in der Kasse</div>
+    <div class="total" id="sumOpen">0 €</div>
+    <div class="hint" id="sumPaid"></div>
+  </div>
+  <div class="plist" id="pList"></div>
+</section>
+
+<!-- SPIELER-DETAIL -->
+<section id="v-player" class="hide">
+  <button class="sec small" id="backBtn">‹ Zurück</button>
+  <div class="card" style="margin-top:10px">
+    <h2 id="ppName"></h2>
+    <div class="total open" id="ppOpen"></div>
+    <div class="hint" id="ppPaid"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="sec small" id="payAll">Alles bezahlt</button>
+      <button class="sec small" id="showPaid">Bezahlte zeigen</button>
+    </div>
+  </div>
+  <div id="ppCats"></div>
+</section>
+
+<!-- KATALOG -->
+<section id="v-cat" class="hide"><div id="catalogView"></div></section>
+
+<!-- EINSTELLUNGEN -->
+<section id="v-set" class="hide">
+  <div class="card">
+    <h2>Mitspieler</h2>
+    <div class="row"><input id="newPlayer" placeholder="Name" style="flex:1"><button class="sec" id="addPlayer">Hinzufügen</button></div>
+    <table id="playerTable" style="margin-top:10px"></table>
+  </div>
+  <div class="card">
+    <h2>Dropbox</h2>
+    <div id="dbxState" class="hint"></div>
+    <label>Dropbox App-Key</label><input id="appKey" placeholder="z. B. abc123xyz" autocomplete="off">
+    <label>Datei in Dropbox</label><input id="dbxPath" value="/strafen.json">
+    <div class="row" style="margin-top:12px">
+      <button class="pri" id="connectBtn" style="margin:0;flex:1">Mit Dropbox verbinden</button>
+      <button class="sec" id="disconnectBtn">Trennen</button>
+    </div>
+    <details style="margin-top:12px"><summary>Einrichtung (einmalig)</summary>
+      <ol class="hint">
+        <li>Auf <code>dropbox.com/developers/apps</code> „Create app“ → <b>Scoped access</b> → <b>App folder</b> wählen.</li>
+        <li>Unter <b>Permissions</b> anhaken: <code>files.content.read</code>, <code>files.content.write</code>, <code>files.metadata.read</code> → Submit.</li>
+        <li>Unter <b>Settings → OAuth 2 → Redirect URIs</b> genau diese Adresse eintragen:<br><code id="redirUri"></code></li>
+        <li>Im selben Bereich <b>Allow public clients (Implicit Grant &amp; PKCE)</b> auf „Allow“.</li>
+        <li>Den <b>App key</b> hier oben eintragen und verbinden. Jeder Kassenwart/Trainer, der eintragen soll, verbindet sich mit dem gleichen Dropbox-Konto.</li>
+      </ol>
+    </details>
+  </div>
+  <div class="card">
+    <h2>Daten</h2>
+    <div class="row">
+      <button class="sec" id="csvBtn">CSV exportieren</button>
+      <button class="sec" id="jsonBtn">Backup (JSON)</button>
+    </div>
+    <p class="hint">Alles wird auch lokal auf dem Gerät gespeichert, Eintragen geht also offline. Beim nächsten Sync wird zusammengeführt.</p>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-v="add" class="on">Erfassen</button>
+  <button data-v="list">Übersicht</button>
+  <button data-v="cat">Katalog</button>
+  <button data-v="set">Einstellungen</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ---------- Strafenkatalog (Der kleine Strafenführer, Rev. 3) ----------
+   r = Betrag, per = Einheit (dann r je Einheit), base = Grundbetrag, team = "alle zahlen",
+   kiste = Kiste statt Geld, free = Betrag frei, pct = Prozent der offenen Summe */
+const CATALOG = [
+ {id:"trikots",name:"§2 Trikots",items:[
+  ["t1","Trikots fehlen am Treffpunkt",5],["t2","Trikots zum Anpfiff nicht da",25],
+  ["t3","Keine Vereinssocken beim Spiel",5],["t4","Spielgeld pro Spiel",10,{note:"Bei Teilnahme an der Mannschaftsfahrt wird's zurückgezahlt (*1/*4)"}],
+  ["t5","Trikots nicht in einwandfreiem Zustand",5],["t6","Trikot/Hose nicht auf links gedreht",1],
+  ["t7","Trikothaufen berühren",1],["t8","Warmmachshirt vergessen",2],["t9","Auswärts fehlt der zweite Trikotsatz",20]]},
+ {id:"spiel",name:"§3 Spielstrafen",items:[
+  ["s1","2 Min. wegen Dummheit (z. B. Meckern)",5],["s2","4 Min. Strafe eingehandelt",15],
+  ["s3","Rote Karte (außer 3 × 2 Min.)",25],["s4","Blaue Karte",50],
+  ["s5","Gesperrtes Spiel (zusätzlich)",5,{per:"gesperrte Spiele"}],
+  ["s6","Nicht rechtzeitig auf der Spielfläche",2],["s7","Unsoziales/unsportliches Verhalten",5],
+  ["s8","Fehlwurf/Ballverlust durch sinnloses Tippen",1],["s9","Fön des Spiels",5],["s10","Wechselfehler",3],
+  ["s11","30. Tor geworfen",0,{kiste:true}],["s12","25. Tor kassiert – alle zahlen",5,{team:true}],
+  ["s13","Verloren – alle zahlen die Tordifferenz",1,{per:"Tore Differenz",team:true}],
+  ["s14","Konter verkackt",1],["s15","Heber verkackt",1],["s16","Konter mit Heber verkackt",5],
+  ["s17","Torwart verkackt Konter",1],["s18","Konter verweigert",5]]},
+ {id:"versp",name:"§4 Verspätungen",items:[
+  ["v1","Verspätung zum Treffpunkt",2,{per:"begonnene 5 Min.",base:3}],
+  ["v2","Training: nicht umgezogen & einsatzbereit in der Halle",2,{per:"begonnene 5 Min."}]]},
+ {id:"fehlen",name:"§5 Fehlen",items:[
+  ["f1","Unentschuldigtes Fehlen – Training",15],["f2","Unentschuldigtes Fehlen – Spiel",50],
+  ["f3","Zu spätes Eintragen in die App",1,{per:"Tage"}]]},
+ {id:"bier",name:"§6 Bier",items:[
+  ["b1","Anweisung des Bierwarts nicht befolgt",15],["b2","Falsches Bier (II.: nur 0,33 l, kein Pott's/Dortmunder)",5],
+  ["b3","Bier 10 Min. nach Schlusspfiff nicht am Trinkort",2],["b4","Zu spät zum Antrinken",2],
+  ["b5","Bier verschüttet",2],["b6","Gasttrinker-Beteiligung",1],
+  ["b7","Bier nicht gekühlt (über 7 °C)",1,{per:"°C über 7 °C"}],["b8","Zu frühes Antrinken",1]]},
+ {id:"kleidung",name:"§7 Kleidung, Bälle usw.",items:[
+  ["k1","Ball vergessen",1],["k2","Strafenkatalog nicht am Mann",2],["k3","Unberechtigt nachgefragt (je Katalog)",1],
+  ["k4","Fön des Spiels vergessen",5],["k5","Nachtragen von Utensilien (Ball, Schuhe, Flasche, Schwein …)",1],
+  ["k6","Ball nicht einsatzbereit",2]]},
+ {id:"verhalten",name:"§8 Verhalten",items:[
+  ["h1","Rauchen in der Halle",25],["h2","Furzen/Rülpsen ohne Nachfrage",1],["h3","Handy macht sich bemerkbar",1],
+  ["h4","Handy mit Weiberarschfaktor",3],["h5","Handy in Halle/Kabine nach Training/Spiel",1],
+  ["h6","Tasche auf der Umkleidebank",1],["h7","Weiberarsch (Ältestenrat)",1]]},
+ {id:"zahlung",name:"§9 Zahlungsmoral",items:[
+  ["z1","Münzen unter 1 €",1],["z2","Verzugszinsen 15 % auf Offenes",0,{pct:15}]]},
+ {id:"sonst",name:"§10 Sonstiges",items:[
+  ["o1","Eintrittsgeld Hin-/Rückserie",30],["o2","Letztes Wort dem Trainer gegenüber",1],["o3","Mit Leibchen in die Kabine",1],
+  ["o4","Diskutieren (z. B. über Strafen)",1],["o5","Gefragt, ob Basketball/Fußball gespielt wird",1],["o6","Jammern/Quengeln",1],
+  ["o7","Destruktive Trainingsvorschläge",1],["o8","Hinsetzen/Anlehnen in der Pause",1],["o9","Unnötiges Diskutieren",1],
+  ["o10","Bildungsgebühr",1],["o11","Keine Rückmeldung zur Umfrage",5],["o12","Phrasenspruch",1],["o13","Phrase Deluxe (Ältestenrat)",2],
+  ["o14","Unsoziales Verhalten",1],["o15","Amtsvernachlässigung",10],
+  ["o16","Partyvideos/-bilder am Vorabend eines Spiels",10,{note:"Bei überragender Performance erlassen (*2)"}],
+  ["o17","Dummheit (Ältestenrat)",1],["o18","Grobe Dummheit (Ältestenrat)",3],["o19","Haufen mit Geruchsentwicklung (Heimkabine)",5],
+  ["o20","Sonderstrafe Ältestenrat",0,{free:true}]]}
+];
+const ITEMS = {};
+CATALOG.forEach(c=>c.items=c.items.map(([id,name,r,o])=>{const it={id,name,r,cat:c.id,...(o||{})};ITEMS[id]=it;return it}));
+const CATNAME = Object.fromEntries(CATALOG.map(c=>[c.id,c.name]));
+
+/* ---------- Helfer ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=n=>(Math.round(n*100)/100).toLocaleString("de-DE",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})+" €";
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const today=()=>new Date().toISOString().slice(0,10);
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("show"),2200)};
+
+/* ---------- Daten ---------- */
+let data = ls.get("sk_data",{players:[],entries:[]});
+const save=()=>{ls.set("sk_data",data);scheduleSync()};
+const players=()=>data.players.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,"de"));
+const entries=()=>data.entries.filter(e=>!e.deleted);
+function merge(a,b){ // pro Datensatz gewinnt der neuere Zeitstempel
+  const m=(x,y)=>{const map=new Map();[...x,...y].forEach(r=>{const o=map.get(r.id);if(!o||(r.ts||0)>(o.ts||0))map.set(r.id,r)});return [...map.values()]};
+  return {players:m(a.players||[],b.players||[]),entries:m(a.entries||[],b.entries||[])};
+}
+const openOf=pid=>entries().filter(e=>e.pid===pid&&!e.paid).reduce((s,e)=>s+e.amount,0);
+const paidOf=pid=>entries().filter(e=>e.pid===pid&&e.paid).reduce((s,e)=>s+e.amount,0);
+
+/* ---------- Navigation ---------- */
+let view="add";
+function show(v){view=v;["add","list","player","cat","set"].forEach(x=>$("#v-"+x).classList.toggle("hide",x!==v));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v||(v==="player"&&b.dataset.v==="list")));
+  render();window.scrollTo(0,0)}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* ---------- Erfassen ---------- */
+let sel=new Set(), curCat="trikots", curItem=null;
+function renderAdd(){
+  const ps=players();
+  $("#pChips").innerHTML=ps.length?ps.map(p=>`<button class="chip ${sel.has(p.id)?"on":""}" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join(""):`<span class="hint">Noch keine Mitspieler – unter „Einstellungen“ anlegen.</span>`;
+  $("#selInfo").textContent=sel.size?`${sel.size} ausgewählt`:"";
+  const q=$("#search").value.trim().toLowerCase();
+  $("#catChips").classList.toggle("hide",!!q);
+  $("#catChips").innerHTML=CATALOG.map(c=>`<button class="chip ${c.id===curCat?"on":""}" data-c="${c.id}">${esc(c.name)}</button>`).join("");
+  const list=q?Object.values(ITEMS).filter(i=>i.name.toLowerCase().includes(q)):CATALOG.find(c=>c.id===curCat).items;
+  $("#itemList").innerHTML=list.map(i=>`<button class="item ${curItem&&curItem.id===i.id?"on":""}" data-i="${i.id}"><span>${esc(i.name)}${q?`<br><span class="hint">${esc(CATNAME[i.cat])}</span>`:""}</span><span class="amt">${priceLabel(i)}</span></button>`).join("")||`<span class="hint">Nichts gefunden.</span>`;
+}
+function priceLabel(i){
+  if(i.kiste)return "1 Kiste"; if(i.free)return "frei"; if(i.pct)return i.pct+" %";
+  if(i.per)return (i.base?eur(i.base)+" + ":"")+eur(i.r)+" je";
+  return eur(i.r);
+}
+function calcAmount(pid){
+  const i=curItem;if(!i)return 0;
+  if(i.pct)return Math.round(openOf(pid)*i.pct)/100;
+  return +$("#amount").value||0;
+}
+function pickItem(id){
+  curItem=ITEMS[id];const i=curItem;
+  $("#dTitle").textContent=i.name;
+  $("#qtyWrap").classList.toggle("hide",!i.per);
+  $("#qtyLabel").textContent="Anzahl "+(i.per||"");
+  $("#qty").value=1;
+  $("#amount").disabled=!!i.pct;
+  updAmount();
+  if(i.team&&sel.size===0){players().forEach(p=>sel.add(p.id));toast("„Alle zahlen“ – alle ausgewählt")}
+  renderAdd();
+  $("#detailCard").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function updAmount(){
+  const i=curItem;if(!i)return;
+  const q=Math.max(1,+$("#qty").value||1);
+  $("#amount").value=i.pct?"":i.kiste||i.free?0:(i.base||0)+(i.per?i.r*q:i.r);
+  $("#amount").placeholder=i.pct?"wird je Spieler berechnet":"";
+  if(i.kiste)$("#note").value=$("#note").value||"1 Kiste";
+}
+$("#qty").oninput=updAmount;
+$("#pChips").onclick=e=>{const b=e.target.closest("[data-id]");if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);renderAdd()};
+$("#selAll").onclick=()=>{players().forEach(p=>sel.add(p.id));renderAdd()};
+$("#selNone").onclick=()=>{sel.clear();renderAdd()};
+$("#catChips").onclick=e=>{const b=e.target.closest("[data-c]");if(b){curCat=b.dataset.c;renderAdd()}};
+$("#itemList").onclick=e=>{const b=e.target.closest("[data-i]");if(b)pickItem(b.dataset.i)};
+$("#search").oninput=renderAdd;
+$("#date").value=today();
+$("#saveBtn").onclick=()=>{
+  if(!sel.size)return toast("Bitte mindestens einen Spieler wählen");
+  if(!curItem)return toast("Bitte eine Strafe wählen");
+  const i=curItem,ts=Date.now(),qty=i.per?Math.max(1,+$("#qty").value||1):1;
+  let n=0;
+  sel.forEach(pid=>{const amount=calcAmount(pid);
+    data.entries.push({id:uid(),pid,item:i.id,cat:i.cat,label:i.name,qty,amount,date:$("#date").value||today(),note:$("#note").value.trim(),paid:false,ts});n++});
+  save();toast(`${n} × „${i.name}“ eingetragen`);
+  sel.clear();curItem=null;$("#note").value="";$("#search").value="";$("#dTitle").textContent="Strafe wählen";$("#amount").value="";$("#qtyWrap").classList.add("hide");
+  renderAdd();window.scrollTo({top:0,behavior:"smooth"});
+};
+
+/* ---------- Übersicht ---------- */
+function renderList(){
+  const ps=players().map(p=>({...p,open:openOf(p.id),paid:paidOf(p.id)})).sort((a,b)=>b.open-a.open||a.name.localeCompare(b.name,"de"));
+  const tot=ps.reduce((s,p)=>s+p.open,0),max=Math.max(1,...ps.map(p=>p.open));
+  $("#sumOpen").textContent=eur(tot);
+  $("#sumPaid").textContent="Bereits bezahlt: "+eur(ps.reduce((s,p)=>s+p.paid,0));
+  $("#pList").innerHTML=ps.map(p=>`<button class="prow" data-p="${esc(p.id)}"><span style="flex:1"><b>${esc(p.name)}</b><div class="bar"><i style="width:${p.open/max*100}%"></i></div></span><span class="amt ${p.open?"open":"paid"}" style="margin-left:14px">${eur(p.open)}</span></button>`).join("")||`<div class="card hint">Noch keine Mitspieler.</div>`;
+}
+$("#pList").onclick=e=>{const b=e.target.closest("[data-p]");if(b){curP=b.dataset.p;show("player")}};
+
+/* ---------- Spieler-Detail (nach Kategorie) ---------- */
+let curP=null,showPaid=false;
+function renderPlayer(){
+  const p=data.players.find(x=>x.id===curP);if(!p)return show("list");
+  $("#ppName").textContent=p.name;
+  $("#ppOpen").textContent=eur(openOf(p.id))+" offen";
+  $("#ppPaid").textContent="Bezahlt: "+eur(paidOf(p.id));
+  $("#showPaid").textContent=showPaid?"Bezahlte ausblenden":"Bezahlte zeigen";
+  const es=entries().filter(e=>e.pid===p.id&&(showPaid||!e.paid)).sort((a,b)=>b.date.localeCompare(a.date));
+  const html=CATALOG.map(c=>{
+    const ce=es.filter(e=>e.cat===c.id);if(!ce.length)return "";
+    const open=ce.filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0);
+    return `<div class="card"><details open><summary><span>${esc(c.name)} <span class="hint">(${ce.length})</span></span><span class="amt">${eur(open)}</span></summary>
+    <table>${ce.map(e=>`<tr class="${e.paid?"isPaid":""}"><td>${esc(e.label)}${e.qty>1?` × ${e.qty}`:""}<br><span class="hint">${new Date(e.date).toLocaleDateString("de-DE")}${e.note?" · "+esc(e.note):""}</span></td>
+    <td class="n">${eur(e.amount)}<br><button class="sec small" data-pay="${esc(e.id)}">${e.paid?"offen":"bezahlt"}</button> <button class="sec small" data-del="${esc(e.id)}" aria-label="Löschen">✕</button></td></tr>`).join("")}</table></details></div>`}).join("");
+  $("#ppCats").innerHTML=html||`<div class="card hint">Keine ${showPaid?"":"offenen "}Strafen. Vorbildlich.</div>`;
+}
+let pendingDel=null;
+$("#ppCats").onclick=e=>{
+  const pay=e.target.closest("[data-pay]"),del=e.target.closest("[data-del]");
+  if(pay){const x=data.entries.find(r=>r.id===pay.dataset.pay);x.paid=!x.paid;x.ts=Date.now();save();renderPlayer()}
+  if(del){const id=del.dataset.del;if(pendingDel!==id){pendingDel=id;del.textContent="Sicher?";setTimeout(()=>{pendingDel=null;renderPlayer()},3000);return}
+    const x=data.entries.find(r=>r.id===id);x.deleted=true;x.ts=Date.now();pendingDel=null;save();renderPlayer();toast("Gelöscht")}
+};
+$("#backBtn").onclick=()=>show("list");
+$("#showPaid").onclick=()=>{showPaid=!showPaid;renderPlayer()};
+let payArm=false;
+$("#payAll").onclick=()=>{
+  if(!payArm){payArm=true;$("#payAll").textContent="Wirklich alles?";setTimeout(()=>{payArm=false;$("#payAll").textContent="Alles bezahlt"},3000);return}
+  payArm=false;const ts=Date.now();data.entries.forEach(e=>{if(e.pid===curP&&!e.paid&&!e.deleted){e.paid=true;e.ts=ts}});save();renderPlayer();toast("Als bezahlt markiert")
+};
+
+/* ---------- Katalog ---------- */
+function renderCat(){
+  $("#catalogView").innerHTML=CATALOG.map(c=>`<div class="card"><h2>${esc(c.name)}</h2><table>${c.items.map(i=>`<tr><td>${esc(i.name)}${i.team?' <span class="hint">· alle zahlen</span>':""}${i.note?`<br><span class="hint">${esc(i.note)}</span>`:""}</td><td class="n">${priceLabel(i)}${i.per?" "+esc(i.per):""}</td></tr>`).join("")}</table></div>`).join("")+
+  `<p class="hint">Nach „Der kleine Strafenführer“, Rev. 3. Offene Strafen bis Monatsende begleichen, sonst 15 % Verzugszinsen. Guthaben gibt es nicht.</p>`;
+}
+
+/* ---------- Einstellungen ---------- */
+function renderSet(){
+  $("#playerTable").innerHTML=players().map(p=>`<tr><td>${esc(p.name)}</td><td class="n"><button class="sec small" data-ren="${esc(p.id)}">Umbenennen</button> <button class="sec small" data-rm="${esc(p.id)}">Entfernen</button></td></tr>`).join("");
+  $("#appKey").value=ls.get("sk_appkey","");$("#dbxPath").value=ls.get("sk_path","/strafen.json");
+  $("#redirUri").textContent=redirectUri();
+  const t=ls.get("sk_tok",null);
+  $("#dbxState").textContent=t?"Verbunden. Daten werden automatisch synchronisiert.":"Nicht verbunden – Daten liegen nur auf diesem Gerät.";
+  $("#disconnectBtn").classList.toggle("hide",!t);
+}
+$("#addPlayer").onclick=()=>{const n=$("#newPlayer").value.trim();if(!n)return;
+  if(players().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Gibt's schon");
+  data.players.push({id:uid(),name:n,ts:Date.now()});$("#newPlayer").value="";save();renderSet()};
+$("#newPlayer").onkeydown=e=>{if(e.key==="Enter")$("#addPlayer").click()};
+let rmArm=null;
+$("#playerTable").onclick=e=>{
+  const rm=e.target.closest("[data-rm]"),ren=e.target.closest("[data-ren]");
+  if(rm){const id=rm.dataset.rm;if(rmArm!==id){rmArm=id;rm.textContent="Sicher?";return}
+    const p=data.players.find(x=>x.id===id);p.deleted=true;p.ts=Date.now();rmArm=null;save();renderSet()}
+  if(ren){const id=ren.dataset.ren,td=ren.closest("tr").firstElementChild,p=data.players.find(x=>x.id===id);
+    td.innerHTML=`<input value="${esc(p.name)}">`;const inp=td.firstChild;inp.focus();
+    const done=()=>{const v=inp.value.trim();if(v&&v!==p.name){p.name=v;p.ts=Date.now();save()}renderSet()};
+    inp.onblur=done;inp.onkeydown=k=>{if(k.key==="Enter")inp.blur()}}
+};
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$("#csvBtn").onclick=()=>{
+  const names=Object.fromEntries(data.players.map(p=>[p.id,p.name]));
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const rows=[["Datum","Spieler","Kategorie","Strafe","Anzahl","Betrag","Bezahlt","Notiz"],...entries().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,names[e.pid],CATNAME[e.cat],e.label,e.qty,String(e.amount).replace(".",","),e.paid?"ja":"nein",e.note])];
+  download("strafen.csv","﻿"+rows.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv");
+};
+$("#jsonBtn").onclick=()=>download("strafen-backup.json",JSON.stringify(data,null,1),"application/json");
+
+/* ---------- Dropbox (OAuth PKCE, ohne Server) ---------- */
+const redirectUri=()=>location.origin+location.pathname;
+const b64url=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+$("#appKey").onchange=()=>ls.set("sk_appkey",$("#appKey").value.trim());
+$("#dbxPath").onchange=()=>{let p=$("#dbxPath").value.trim()||"/strafen.json";if(!p.startsWith("/"))p="/"+p;ls.set("sk_path",p);ls.set("sk_rev",null)};
+$("#connectBtn").onclick=async()=>{
+  const key=$("#appKey").value.trim();if(!key)return toast("Bitte App-Key eintragen");
+  ls.set("sk_appkey",key);
+  const ver=b64url(crypto.getRandomValues(new Uint8Array(48)));
+  sessionStorage.setItem("sk_ver",ver);
+  const chal=b64url(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ver)));
+  location.href="https://www.dropbox.com/oauth2/authorize?"+new URLSearchParams({client_id:key,response_type:"code",code_challenge:chal,code_challenge_method:"S256",redirect_uri:redirectUri(),token_access_type:"offline"});
+};
+$("#disconnectBtn").onclick=()=>{ls.set("sk_tok",null);ls.set("sk_rev",null);setSync("Offline");renderSet()};
+async function handleRedirect(){
+  const u=new URL(location.href),code=u.searchParams.get("code");
+  if(!code)return;
+  history.replaceState(null,"",redirectUri());
+  const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({code,grant_type:"authorization_code",client_id:ls.get("sk_appkey",""),code_verifier:sessionStorage.getItem("sk_ver")||"",redirect_uri:redirectUri()})});
+  if(!r.ok){toast("Dropbox-Anmeldung fehlgeschlagen");return}
+  const j=await r.json();
+  ls.set("sk_tok",{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in-60)*1000});
+  toast("Mit Dropbox verbunden");
+}
+async function token(){
+  const t=ls.get("sk_tok",null);if(!t)return null;
+  if(Date.now()<t.exp)return t.access;
+  const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({grant_type:"refresh_token",refresh_token:t.refresh,client_id:ls.get("sk_appkey","")})});
+  if(!r.ok)throw new Error("auth");
+  const j=await r.json();t.access=j.access_token;t.exp=Date.now()+(j.expires_in-60)*1000;ls.set("sk_tok",t);return t.access;
+}
+const apiArg=o=>JSON.stringify(o).replace(/[\u007f-￿]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
+async function dbxDownload(tok,path){
+  const r=await fetch("https://content.dropboxapi.com/2/files/download",{method:"POST",headers:{Authorization:"Bearer "+tok,"Dropbox-API-Arg":apiArg({path})}});
+  if(r.status===409)return {data:null,rev:null}; // Datei existiert noch nicht
+  if(!r.ok)throw new Error("dl "+r.status);
+  const meta=JSON.parse(r.headers.get("Dropbox-API-Result")||"{}");
+  let rev=meta.rev;
+  const text=await r.text();
+  if(!rev){const m=await fetch("https://api.dropboxapi.com/2/files/get_metadata",{method:"POST",headers:{Authorization:"Bearer "+tok,"Content-Type":"application/json"},body:JSON.stringify({path})});rev=(await m.json()).rev}
+  return {data:JSON.parse(text),rev};
+}
+async function dbxUpload(tok,path,obj,rev){
+  const mode=rev?{".tag":"update",update:rev}:{".tag":"add"};
+  const r=await fetch("https://content.dropboxapi.com/2/files/upload",{method:"POST",headers:{Authorization:"Bearer "+tok,"Content-Type":"application/octet-stream","Dropbox-API-Arg":apiArg({path,mode,autorename:false,mute:true})},body:JSON.stringify(obj)});
+  if(r.status===409)return null; // jemand anders war schneller
+  if(!r.ok)throw new Error("ul "+r.status);
+  return (await r.json()).rev;
+}
+let syncing=false,syncTimer=null;
+function setSync(txt,cls){const b=$("#syncBtn");b.textContent=txt;b.className=cls||""}
+function scheduleSync(){clearTimeout(syncTimer);syncTimer=setTimeout(sync,1200)}
+async function sync(){
+  if(syncing){scheduleSync();return}
+  let tok;try{tok=await token()}catch{setSync("Neu anmelden","err");return}
+  if(!tok){setSync("Offline");return}
+  if(!navigator.onLine){setSync("Offline","err");return}
+  syncing=true;setSync("Sync …");
+  const path=ls.get("sk_path","/strafen.json");
+  try{
+    for(let tries=0;tries<4;tries++){
+      const remote=await dbxDownload(tok,path);
+      const merged=remote.data?merge(remote.data,data):data;
+      const same=remote.data&&JSON.stringify(sortD(merged))===JSON.stringify(sortD(remote.data));
+      data=merged;ls.set("sk_data",data);
+      if(same){ls.set("sk_rev",remote.rev);break}
+      const rev=await dbxUpload(tok,path,data,remote.rev);
+      if(rev){ls.set("sk_rev",rev);break}
+    }
+    setSync("Synchron","ok");render();
+  }catch(e){console.log(e);setSync("Sync-Fehler","err")}
+  finally{syncing=false}
+}
+const sortD=d=>({players:[...d.players].sort((a,b)=>a.id<b.id?-1:1),entries:[...d.entries].sort((a,b)=>a.id<b.id?-1:1)});
+$("#syncBtn").onclick=()=>ls.get("sk_tok",null)?sync():show("set");
+window.addEventListener("online",sync);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+
+/* ---------- Start ---------- */
+function render(){({add:renderAdd,list:renderList,player:renderPlayer,cat:renderCat,set:renderSet})[view]()}
+render();
+handleRedirect().then(sync);
+}
+</script>
+</body>
+</html>
