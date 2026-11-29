@@ -84,6 +84,13 @@ body.qb{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .quick button{background:var(--navy);color:#fff;min-height:54px;display:flex;flex-direction:column;justify-content:center;align-items:center;line-height:1.2;border-radius:12px}
 .quick button b{color:#fff;font-size:16px}.quick button span{font-size:13px;opacity:.85}
+#dlg{position:fixed;inset:0;background:#0008;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.dlgbox{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:100%;max-width:440px}
+.dlgbox p{margin:0 0 14px;color:var(--mute)}
+#dlgBtns{display:grid;gap:8px}#dlgBtns button{width:100%}
+#dlgBtns .opt{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:10px 14px;min-height:56px;line-height:1.3}
+#dlgBtns .opt small{display:block;font-weight:400;opacity:.85}
+.credit{color:var(--ok)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
@@ -157,9 +164,19 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
       <button class="sec small" id="payAll">Alles bezahlt</button>
       <button class="sec small" id="showPaid">Bezahlte zeigen</button>
     </div>
+    <div id="ppCredit" class="hide" style="margin-top:12px;padding:10px;border-radius:10px;background:var(--bg)">
+      <div class="row" style="flex-wrap:nowrap"><span style="flex:1">Guthaben</span><b class="credit" id="ppCreditAmt"></b></div>
+      <div class="row" style="margin-top:8px"><button class="sec small" id="creditOffset">Mit Strafen verrechnen</button><button class="sec small" id="creditPayout">Ausgezahlt</button></div>
+    </div>
     <label>Zahlung erfassen (€)</label>
     <div class="row"><input id="payAmount" type="number" inputmode="decimal" step="0.5" min="0" placeholder="z. B. 20" style="flex:1"><button class="sec" id="payBtn">Verbuchen</button></div>
-    <p class="hint">Wird mit den ältesten offenen Strafen verrechnet. Guthaben gibt es nicht.</p>
+    <p class="hint">Wird mit den ältesten offenen Strafen verrechnet. Zahlt jemand mehr, fragt die App: Guthaben oder Spende?</p>
+  </div>
+  <div class="card">
+    <h2>Auslage erfassen</h2>
+    <p class="hint" style="margin-top:-4px">z. B. der Bierwart hat Bier für die Mannschaft gekauft</p>
+    <div class="row" style="flex-wrap:nowrap"><input id="exAmount" type="number" inputmode="decimal" step="0.5" min="0" placeholder="Betrag €" style="width:42%"><input id="exNote" placeholder="Wofür? z. B. Bier" style="flex:1"></div>
+    <button class="pri" id="exBtn" style="margin-top:10px">Auslage eintragen</button>
   </div>
   <div id="ppCats"></div>
 </section>
@@ -301,6 +318,7 @@ Niklas Nadolny; 0; 550</textarea>
   <button data-v="set">Optionen</button>
 </nav>
 <div id="quickBar" class="hide"><div class="qt"><b id="qbItem"></b><span id="qbInfo"></span></div><button id="qbSave">Eintragen</button></div>
+<div id="dlg" class="hide"><div class="dlgbox"><h2 id="dlgTitle"></h2><p id="dlgText"></p><div id="dlgBtns"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -373,7 +391,11 @@ const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("show");clea
 let data = ls.get("sk_data",{players:[],entries:[]});
 const save=()=>{ls.set("sk_data",data);scheduleSync()};
 const players=()=>data.players.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,"de"));
-const entries=()=>data.entries.filter(e=>!e.deleted);
+const allEntries=()=>data.entries.filter(e=>!e.deleted);
+const entries=()=>allEntries().filter(e=>!e.credit&&!e.donation); // nur Strafen
+const credits=pid=>allEntries().filter(e=>e.credit&&(!pid||e.pid===pid));
+const donations=()=>allEntries().filter(e=>e.donation);
+const isFine=e=>!e.credit&&!e.donation;
 function merge(a,b){ // pro Datensatz gewinnt der neuere Zeitstempel
   const m=(x,y)=>{const map=new Map();[...x,...y].forEach(r=>{const o=map.get(r.id);if(!o||(r.ts||0)>(o.ts||0))map.set(r.id,r)});return [...map.values()]};
   const ma=a.meta||{},mb=b.meta||{};
@@ -381,6 +403,8 @@ function merge(a,b){ // pro Datensatz gewinnt der neuere Zeitstempel
 }
 const openOf=pid=>entries().filter(e=>e.pid===pid&&!e.paid).reduce((s,e)=>s+e.amount,0);
 const paidOf=pid=>entries().filter(e=>e.pid===pid&&e.paid).reduce((s,e)=>s+e.amount,0);
+const creditOf=pid=>credits(pid).filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0);
+const r2=v=>Math.round(v*100)/100;
 
 /* ---------- Navigation ---------- */
 let view="add";
@@ -475,10 +499,52 @@ function renderList(){
   const ps=players().map(p=>({...p,open:openOf(p.id),paid:paidOf(p.id)})).sort((a,b)=>b.open-a.open||a.name.localeCompare(b.name,"de"));
   const tot=ps.reduce((s,p)=>s+p.open,0),max=Math.max(1,...ps.map(p=>p.open));
   $("#sumOpen").textContent=eur(tot);
-  $("#sumPaid").textContent="Bereits bezahlt: "+eur(ps.reduce((s,p)=>s+p.paid,0));
-  $("#pList").innerHTML=ps.map(p=>`<button class="prow" data-p="${esc(p.id)}"><span style="flex:1"><b>${esc(p.name)}</b><div class="bar"><i style="width:${p.open/max*100}%"></i></div></span><span class="amt ${p.open?"open":"paid"}" style="margin-left:14px">${eur(p.open)}</span></button>`).join("")||`<div class="card hint">Noch keine Mitspieler.</div>`;
+  const crTot=creditOf?credits().filter(e=>!e.paid).reduce((s,e)=>s+e.amount,0):0,donTot=donations().reduce((s,e)=>s+e.amount,0);
+  $("#sumPaid").textContent="Bereits bezahlt: "+eur(ps.reduce((s,p)=>s+p.paid,0))+(crTot?` · Guthaben offen: ${eur(crTot)}`:"")+(donTot?` · Spenden: ${eur(donTot)}`:"");
+  $("#pList").innerHTML=ps.map(p=>`<button class="prow" data-p="${esc(p.id)}"><span style="flex:1"><b>${esc(p.name)}</b><div class="bar"><i style="width:${p.open/max*100}%"></i></div></span><span style="margin-left:14px;text-align:right"><span class="amt ${p.open?"open":"paid"}">${eur(p.open)}</span>${creditOf(p.id)>0?`<br><span class="hint credit">+ ${eur(creditOf(p.id))} Guthaben</span>`:""}</span></button>`).join("")||`<div class="card hint">Noch keine Mitspieler.</div>`;
 }
 $("#pList").onclick=e=>{const b=e.target.closest("[data-p]");if(b){curP=b.dataset.p;show("player")}};
+
+/* ---------- Auswahl-Dialog ---------- */
+function ask(title,text,opts){return new Promise(res=>{
+  $("#dlgTitle").textContent=title;$("#dlgText").textContent=text;
+  $("#dlgBtns").innerHTML=opts.map((o,i)=>`<button class="${o.cancel?"sec":"opt"}" data-k="${i}">${esc(o.label)}${o.sub?`<small>${esc(o.sub)}</small>`:""}</button>`).join("");
+  $("#dlg").classList.remove("hide");
+  const done=v=>{$("#dlg").classList.add("hide");$("#dlgBtns").onclick=null;$("#dlg").onclick=null;res(v)};
+  $("#dlgBtns").onclick=e=>{const b=e.target.closest("[data-k]");if(b)done(opts[+b.dataset.k].value)};
+  $("#dlg").onclick=e=>{if(e.target.id==="dlg")done(null)};
+})}
+const askCreditOrDonation=(title,text)=>ask(title,text,[
+  {label:"Als Guthaben",sub:"Wird mit Strafen verrechnet oder von der Kasse ausgezahlt",value:"credit"},
+  {label:"Als Spende",sub:"Geht an die Kasse, kein Anspruch",value:"donation"},
+  {label:"Abbrechen",cancel:true,value:null}]);
+function addCreditOrDonation(kind,pid,amount,label,note){
+  const ts=Date.now(),d=today();
+  data.entries.push(kind==="credit"
+    ?{id:uid(),pid,credit:true,cat:"guthaben",item:"",label,qty:1,amount,date:d,note:note||"",paid:false,paidDate:null,ts}
+    :{id:uid(),pid,donation:true,cat:"spende",item:"",label,qty:1,amount,date:d,note:note||"",paid:true,paidDate:d,ts});
+}
+// Strafen mit Geld oder Guthaben begleichen (älteste zuerst, ggf. aufteilen)
+function allocate(pid,amount,via){
+  let rest=r2(amount);const ts=Date.now(),d=today();
+  const list=data.entries.filter(e=>e.pid===pid&&isFine(e)&&!e.paid&&!e.deleted&&e.amount>0).sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
+  for(const e of list){
+    if(rest<=0)break;
+    if(e.amount<=rest+0.001){rest=r2(rest-e.amount);e.paid=true;e.paidDate=d;e.via=via||null;e.ts=ts}
+    else{data.entries.push({...e,id:uid(),amount:rest,paid:true,paidDate:d,via:via||null,note:(e.note?e.note+" · ":"")+(via==="guthaben"?"mit Guthaben verrechnet":"Teilzahlung"),ts});e.amount=r2(e.amount-rest);e.ts=ts;rest=0}
+  }
+  return rest;
+}
+// Guthaben als erledigt markieren (verrechnet oder ausgezahlt)
+function settleCredits(pid,amount,how){
+  let rest=r2(amount);const ts=Date.now(),d=today();
+  const list=data.entries.filter(e=>e.pid===pid&&e.credit&&!e.paid&&!e.deleted).sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
+  for(const e of list){
+    if(rest<=0)break;
+    if(e.amount<=rest+0.001){rest=r2(rest-e.amount);e.paid=true;e.paidDate=d;e.how=how;e.ts=ts}
+    else{data.entries.push({...e,id:uid(),amount:rest,paid:true,paidDate:d,how,ts});e.amount=r2(e.amount-rest);e.ts=ts;rest=0}
+  }
+}
 
 /* ---------- Spieler-Detail (nach Kategorie) ---------- */
 let curP=null,showPaid=false;
@@ -487,6 +553,8 @@ function renderPlayer(){
   $("#ppName").textContent=p.name;
   $("#ppOpen").textContent=eur(openOf(p.id))+" offen";
   $("#ppPaid").textContent="Bezahlt: "+eur(paidOf(p.id));
+  const cr=creditOf(p.id);$("#ppCredit").classList.toggle("hide",!(cr>0));$("#ppCreditAmt").textContent=eur(cr);
+  $("#creditOffset").classList.toggle("hide",!(openOf(p.id)>0));
   $("#showPaid").textContent=showPaid?"Bezahlte ausblenden":"Bezahlte zeigen";
   const es=entries().filter(e=>e.pid===p.id&&(showPaid||!e.paid)).sort((a,b)=>b.date.localeCompare(a.date));
   const html=CATALOG.map(c=>{
@@ -495,7 +563,11 @@ function renderPlayer(){
     return `<div class="card"><details open><summary><span>${esc(c.name)} <span class="hint">(${ce.length})</span></span><span class="amt">${eur(open)}</span></summary>
     <table>${ce.map(e=>`<tr class="${e.paid?"isPaid":""}"><td>${esc(e.label)}${e.qty>1?` × ${e.qty}`:""}<br><span class="hint">${new Date(e.date).toLocaleDateString("de-DE")}${e.note?" · "+esc(e.note):""}</span></td>
     <td class="n">${eur(e.amount)}<br><button class="sec small" data-pay="${esc(e.id)}">${e.paid?"offen":"bezahlt"}</button> <button class="sec small" data-del="${esc(e.id)}" aria-label="Löschen">✕</button></td></tr>`).join("")}</table></details></div>`}).join("");
-  $("#ppCats").innerHTML=html||`<div class="card hint">Keine ${showPaid?"":"offenen "}Strafen. Vorbildlich.</div>`;
+  const cx=allEntries().filter(e=>e.pid===p.id&&(e.credit||e.donation)&&(showPaid||(e.credit&&!e.paid)||e.donation)).sort((a,b)=>b.date.localeCompare(a.date));
+  const chtml=cx.length?`<div class="card"><details open><summary><span>Guthaben & Spenden <span class="hint">(${cx.length})</span></span><span class="amt credit">${eur(cr)}</span></summary>
+    <table>${cx.map(e=>`<tr class="${e.credit&&e.paid?"isPaid":""}"><td>${esc(e.label)}<br><span class="hint">${new Date(e.date).toLocaleDateString("de-DE")} · ${e.donation?"Spende":e.paid?(e.how==="payout"?"ausgezahlt":"verrechnet"):"Guthaben"}${e.note?" · "+esc(e.note):""}</span></td>
+    <td class="n"><span class="credit">${eur(e.amount)}</span><br><button class="sec small" data-del="${esc(e.id)}" aria-label="Löschen">✕</button></td></tr>`).join("")}</table></details></div>`:"";
+  $("#ppCats").innerHTML=(html||`<div class="card hint">Keine ${showPaid?"":"offenen "}Strafen. Vorbildlich.</div>`)+chtml;
 }
 let pendingDel=null;
 $("#ppCats").onclick=e=>{
@@ -504,28 +576,41 @@ $("#ppCats").onclick=e=>{
   if(del){const id=del.dataset.del;if(pendingDel!==id){pendingDel=id;del.textContent="Sicher?";setTimeout(()=>{pendingDel=null;renderPlayer()},3000);return}
     const x=data.entries.find(r=>r.id===id);x.deleted=true;x.ts=Date.now();pendingDel=null;save();renderPlayer();toast("Gelöscht")}
 };
-$("#payBtn").onclick=()=>{
-  let rest=Math.round((+$("#payAmount").value||0)*100)/100;
-  if(rest<=0)return toast("Bitte Betrag eingeben");
-  const open=openOf(curP);
-  if(rest>open+0.001)return toast("Mehr als offen ("+eur(open)+") – Guthaben gibt es nicht");
-  const ts=Date.now(),d=today(),total=rest;
-  const list=data.entries.filter(e=>e.pid===curP&&!e.paid&&!e.deleted&&e.amount>0).sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
-  for(const e of list){
-    if(rest<=0)break;
-    if(e.amount<=rest+0.001){rest=Math.round((rest-e.amount)*100)/100;e.paid=true;e.paidDate=d;e.ts=ts}
-    else{ // aufteilen: bezahlter Teil + offener Rest
-      data.entries.push({...e,id:uid(),amount:rest,paid:true,paidDate:d,note:(e.note?e.note+" · ":"")+"Teilzahlung",ts});
-      e.amount=Math.round((e.amount-rest)*100)/100;e.ts=ts;rest=0}
-  }
-  $("#payAmount").value="";save();renderPlayer();toast(eur(total)+" verbucht");
+$("#payBtn").onclick=async()=>{
+  const total=r2(+$("#payAmount").value||0);
+  if(total<=0)return toast("Bitte Betrag eingeben");
+  const open=r2(openOf(curP)),over=r2(total-open);
+  let kind=null;
+  if(over>0.001){kind=await askCreditOrDonation("Mehr als offen",`${eur(total)} gezahlt, offen sind ${eur(open)}. Was passiert mit den ${eur(over)}?`);if(!kind)return}
+  allocate(curP,Math.min(total,open),"bar");
+  if(kind)addCreditOrDonation(kind,curP,over,kind==="credit"?"Überzahlung":"Spende (Überzahlung)");
+  $("#payAmount").value="";save();renderPlayer();toast(eur(total)+" verbucht"+(kind?` · ${eur(over)} ${kind==="credit"?"als Guthaben":"als Spende"}`:""));
+};
+$("#exBtn").onclick=async()=>{
+  const amount=r2(+$("#exAmount").value||0),note=$("#exNote").value.trim();
+  if(amount<=0)return toast("Bitte Betrag eingeben");
+  const name=(data.players.find(p=>p.id===curP)||{}).name;
+  const kind=await askCreditOrDonation("Auslage "+eur(amount),`${name} hat ${eur(amount)}${note?" für „"+note+"“":""} ausgelegt. Soll das als Guthaben gutgeschrieben werden oder ist es eine Spende?`);
+  if(!kind)return;
+  addCreditOrDonation(kind,curP,amount,"Auslage"+(note?": "+note:""),"");
+  $("#exAmount").value="";$("#exNote").value="";save();renderPlayer();toast(kind==="credit"?eur(amount)+" Guthaben eingetragen":"Danke! "+eur(amount)+" als Spende eingetragen");
+};
+$("#creditOffset").onclick=()=>{
+  const v=r2(Math.min(creditOf(curP),openOf(curP)));if(v<=0)return;
+  allocate(curP,v,"guthaben");settleCredits(curP,v,"offset");save();renderPlayer();toast(eur(v)+" mit Guthaben verrechnet");
+};
+let payoutArm=false;
+$("#creditPayout").onclick=()=>{
+  const v=creditOf(curP);if(v<=0)return;
+  if(!payoutArm){payoutArm=true;$("#creditPayout").textContent=`${eur(v)} wirklich ausgezahlt?`;setTimeout(()=>{payoutArm=false;$("#creditPayout").textContent="Ausgezahlt"},3500);return}
+  payoutArm=false;$("#creditPayout").textContent="Ausgezahlt";settleCredits(curP,v,"payout");save();renderPlayer();toast(eur(v)+" als ausgezahlt markiert");
 };
 $("#backBtn").onclick=()=>show("list");
 $("#showPaid").onclick=()=>{showPaid=!showPaid;renderPlayer()};
 let payArm=false;
 $("#payAll").onclick=()=>{
   if(!payArm){payArm=true;$("#payAll").textContent="Wirklich alles?";setTimeout(()=>{payArm=false;$("#payAll").textContent="Alles bezahlt"},3000);return}
-  payArm=false;const ts=Date.now();data.entries.forEach(e=>{if(e.pid===curP&&!e.paid&&!e.deleted){e.paid=true;e.paidDate=today();e.ts=ts}});save();renderPlayer();toast("Als bezahlt markiert")
+  payArm=false;const ts=Date.now();data.entries.forEach(e=>{if(e.pid===curP&&isFine(e)&&!e.paid&&!e.deleted){e.paid=true;e.paidDate=today();e.ts=ts}});save();renderPlayer();toast("Als bezahlt markiert")
 };
 
 /* ---------- Berichte ---------- */
@@ -533,7 +618,7 @@ const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","Sept
 const monName=m=>{const [y,mo]=m.split("-");return MON[+mo-1]+" "+y};
 function months(){
   const set=new Set([today().slice(0,7)]);
-  entries().forEach(e=>{set.add(e.date.slice(0,7));if(e.paidDate)set.add(e.paidDate.slice(0,7))});
+  allEntries().forEach(e=>{set.add(e.date.slice(0,7));if(e.paidDate)set.add(e.paidDate.slice(0,7))});
   return [...set].sort().reverse();
 }
 function report(m){
@@ -541,7 +626,7 @@ function report(m){
   const rows=ps.map(p=>{
     const es=entries().filter(e=>e.pid===p.id);
     const neu=es.filter(e=>e.date.slice(0,7)===m&&e.cat!=="uebertrag");
-    const paidM=es.filter(e=>e.paid&&e.paidDate&&e.paidDate.slice(0,7)===m).reduce((s,e)=>s+e.amount,0);
+    const paidM=es.filter(e=>e.paid&&e.via!=="guthaben"&&e.paidDate&&e.paidDate.slice(0,7)===m).reduce((s,e)=>s+e.amount,0);
     // offen zum Monatsende: bis dahin entstanden und (noch nicht oder erst danach) bezahlt
     const openEnd=es.filter(e=>e.date<=end&&(!e.paid||(e.paidDate&&e.paidDate>end))).reduce((s,e)=>s+e.amount,0);
     const overdue=es.filter(e=>e.date.slice(0,7)<m&&(!e.paid||(e.paidDate&&e.paidDate>end))).reduce((s,e)=>s+e.amount,0);
@@ -551,7 +636,11 @@ function report(m){
   const items={};rows.flatMap(r=>r.neu).forEach(e=>{items[e.label]=(items[e.label]||0)+1});
   const top=Object.entries(items).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const sum=k=>rows.reduce((s,r)=>s+r[k],0);
-  return {m,rows,cats,top,neu:sum("neuSum"),paid:sum("paidM"),open:sum("openEnd"),overdue:sum("overdue")};
+  const inM=e=>e.date.slice(0,7)===m;
+  const spendenM=donations().filter(inM).reduce((s,e)=>s+e.amount,0),auslagenM=credits().filter(e=>inM(e)&&e.label.startsWith("Auslage")).reduce((s,e)=>s+e.amount,0);
+  const guthabenEnd=credits().filter(e=>e.date<=end&&(!e.paid||(e.paidDate&&e.paidDate>end))).reduce((s,e)=>s+e.amount,0);
+  const ausgezahltM=credits().filter(e=>e.paid&&e.how==="payout"&&e.paidDate&&e.paidDate.slice(0,7)===m).reduce((s,e)=>s+e.amount,0);
+  return {m,rows,cats,top,spendenM,auslagenM,guthabenEnd,ausgezahltM,neu:sum("neuSum"),paid:sum("paidM"),open:sum("openEnd"),overdue:sum("overdue")};
 }
 let repTab="month";
 $("#repTabs").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;repTab=b.dataset.t;
@@ -605,6 +694,10 @@ function renderRep(){
       <tr><td>Eingezahlt im Monat</td><td class="n paid">${eur(r.paid)}</td></tr>
       <tr><td><b>Offen zum Monatsende</b></td><td class="n open"><b>${eur(r.open)}</b></td></tr>
       ${r.overdue?`<tr><td>davon aus Vormonaten (Verzugszinsen 15 %)</td><td class="n">${eur(r.overdue)}</td></tr>`:""}
+      ${r.spendenM?`<tr><td>Spenden im Monat</td><td class="n credit">${eur(r.spendenM)}</td></tr>`:""}
+      ${r.auslagenM?`<tr><td>Auslagen als Guthaben</td><td class="n">${eur(r.auslagenM)}</td></tr>`:""}
+      ${r.ausgezahltM?`<tr><td>Guthaben ausgezahlt</td><td class="n">${eur(r.ausgezahltM)}</td></tr>`:""}
+      ${r.guthabenEnd?`<tr><td>Guthaben offen zum Monatsende</td><td class="n credit">${eur(r.guthabenEnd)}</td></tr>`:""}
     </table></div>
   <div class="card"><h2>Pro Spieler</h2>
     <table class="stack"><thead><tr><td>Spieler</td><td class="n">Neu</td><td class="n">Bezahlt</td><td class="n">Offen</td></tr></thead>
@@ -687,6 +780,8 @@ async function reportPDF(){
   const k=[["Neue Strafen",eur(r.neu),"#1a2230"],["Eingezahlt",eur(r.paid),"#1f8a4c"],["Offen zum Monatsende",eur(r.open),"#c4321f"]],bw=(R-M-20)/3;
   k.forEach(([l,v,c],i)=>{const x=M+i*(bw+10);d.rect(x,d.y,bw,58,"#f2f5f9");d.text(l,x+12,d.y+20,{size:9,color:"#5d6878"});d.text(v,x+12,d.y+44,{size:18,bold:true,color:c})});
   d.y+=74;
+  const extra=[r.spendenM?`Spenden: ${eur(r.spendenM)}`:"",r.auslagenM?`Auslagen als Guthaben: ${eur(r.auslagenM)}`:"",r.ausgezahltM?`Guthaben ausgezahlt: ${eur(r.ausgezahltM)}`:"",r.guthabenEnd?`Guthaben offen: ${eur(r.guthabenEnd)}`:""].filter(Boolean);
+  if(extra.length){d.text(extra.join("   ·   "),M,d.y,{size:9.5,color:"#1f8a4c"});d.y+=18}
   if(r.overdue){d.text(`Davon aus Vormonaten: ${eur(r.overdue)} – hierauf fallen 15 % Verzugszinsen an (§9).`,M,d.y,{size:9.5,color:"#5d6878"});d.y+=18}
   // Tabelle pro Spieler
   const act=r.rows.filter(x=>x.neuSum||x.paidM||x.openEnd||x.kisten).sort((a,b)=>b.openEnd-a.openEnd||a.p.name.localeCompare(b.p.name,"de"));
@@ -712,7 +807,7 @@ async function reportPDF(){
     rows.forEach(([a,b],i)=>{if(i%2)d.rect(M,d.y,R-M,17,"#f6f8fb");d.text(a,M+8,d.y+12,{size:9.5});d.text(b,R-8,d.y+12,{size:9.5,align:"right"});d.y+=17});d.y+=18};
   small("Neue Strafen nach Kategorie",r.cats.map(x=>[`${x.c.name} (${x.n}×)`,eur(x.sum)]));
   small("Häufigste Strafen",r.top.map(([l,n])=>[l,n+"×"]));
-  d.need(14);d.text("Offene Strafen bitte innerhalb von 5 Tagen begleichen, sonst 15 % Verzugszinsen (§9). Guthaben gibt es nicht.",M,d.y+6,{size:9,color:"#5d6878"});
+  d.need(14);d.text("Offene Strafen bitte innerhalb von 5 Tagen begleichen, sonst 15 % Verzugszinsen (§9). Guthaben wird verrechnet oder ausgezahlt.",M,d.y+6,{size:9,color:"#5d6878"});
   return {blob:d.build(),name:`Strafenkasse-${r.m}.pdf`};
 }
 $("#repPrint").onclick=async()=>{
@@ -731,7 +826,7 @@ $("#repCsv").onclick=()=>{
 /* ---------- Katalog ---------- */
 function renderCat(){
   $("#catalogView").innerHTML=CATALOG.filter(c=>c.id!=="uebertrag").map(c=>`<div class="card"><h2>${esc(c.name)}</h2><table>${c.items.map(i=>`<tr><td>${esc(i.name)}${i.team?' <span class="hint">· alle zahlen</span>':""}${i.note?`<br><span class="hint">${esc(i.note)}</span>`:""}</td><td class="n">${priceLabel(i)}${i.per?" "+esc(i.per):""}</td></tr>`).join("")}</table></div>`).join("")+
-  `<p class="hint">Nach „Der kleine Strafenführer“, Rev. 3. Offene Strafen bis Monatsende begleichen, sonst 15 % Verzugszinsen. Guthaben gibt es nicht.</p>`;
+  `<p class="hint">Nach „Der kleine Strafenführer“, Rev. 3. Offene Strafen bis Monatsende begleichen, sonst 15 % Verzugszinsen. Auslagen können als Guthaben oder Spende eingetragen werden.</p>`;
 }
 
 /* ---------- Einstellungen ---------- */
@@ -766,7 +861,8 @@ function download(name,text,type){const a=document.createElement("a");a.href=URL
 $("#csvBtn").onclick=()=>{
   const names=Object.fromEntries(data.players.map(p=>[p.id,p.name]));
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  const rows=[["Datum","Spieler","Kategorie","Strafe","Anzahl","Betrag","Bezahlt","Notiz"],...entries().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,names[e.pid],CATNAME[e.cat],e.label,e.qty,String(e.amount).replace(".",","),e.paid?"ja":"nein",e.note])];
+  const art=e=>e.donation?"Spende":e.credit?"Guthaben":"Strafe",stat=e=>e.donation?"":e.credit?(e.paid?(e.how==="payout"?"ausgezahlt":"verrechnet"):"offen"):(e.paid?"bezahlt":"offen");
+  const rows=[["Datum","Spieler","Art","Kategorie","Bezeichnung","Anzahl","Betrag","Status","Notiz"],...allEntries().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,names[e.pid],art(e),CATNAME[e.cat]||"",e.label,e.qty,String(e.amount).replace(".",","),stat(e),e.note])];
   download("strafen.csv","﻿"+rows.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv");
 };
 $("#importBtn").onclick=()=>{
@@ -803,10 +899,11 @@ $("#seasonBtn").onclick=async()=>{
   seasonArm=false;$("#seasonBtn").textContent="Neue Saison starten";
   const inDbx=await archive(alt);
   const ts=Date.now(),d=today(),carry=$("#seasonCarry").checked;
-  const open=Object.fromEntries(players().map(p=>[p.id,openOf(p.id)]));
+  const open=Object.fromEntries(players().map(p=>[p.id,openOf(p.id)])),cred=Object.fromEntries(players().map(p=>[p.id,creditOf(p.id)]));
   data.entries.forEach(e=>{if(!e.deleted){e.deleted=true;e.ts=ts}});
   let n=0;
   if(carry)players().forEach(p=>{const a=Math.round(open[p.id]*100)/100;if(a>0){data.entries.push({id:uid(),pid:p.id,item:"u1",cat:"uebertrag",label:carryLabel,qty:1,amount:a,date:d,note:"offener Betrag aus der Vorsaison",paid:false,paidDate:null,ts});n++}});
+  players().forEach(p=>{const c=r2(cred[p.id]);if(c>0)data.entries.push({id:uid(),pid:p.id,credit:true,cat:"guthaben",item:"",label:"Guthaben aus der Vorsaison",qty:1,amount:c,date:d,note:"",paid:false,paidDate:null,ts})});
   data.meta={season:neu,ts};
   $("#seasonName").value="";save();renderSet();
   toast(`Saison ${neu} gestartet${carry?` · ${n} Überträge`:""}${inDbx?" · Backup in Dropbox":""}`);
