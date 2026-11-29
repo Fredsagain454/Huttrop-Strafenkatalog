@@ -77,6 +77,10 @@ body.qb{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .prank .nm{flex:1}.prank .ct{color:var(--mute);font-size:13px;white-space:nowrap}
 .topitem{padding:10px 0;border-bottom:1px solid var(--line)}.topitem:last-child{border-bottom:0}
 .topitem .tn{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.plgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.plgrid button{min-height:36px;padding:0 10px;font-size:14px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plgrid button.on{border-color:var(--or);box-shadow:0 0 0 2px var(--or) inset}
+#plEdit{background:var(--bg);border-radius:10px;padding:10px;margin-top:6px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
 .hide{display:none!important}
@@ -187,7 +191,14 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
   <div class="card">
     <h2>Mitspieler</h2>
     <div class="row"><input id="newPlayer" placeholder="Name" style="flex:1"><button class="sec" id="addPlayer">Hinzufügen</button></div>
-    <table id="playerTable" style="margin-top:10px"></table>
+    <details id="plDetails" style="margin-top:10px"><summary><span>Alle Mitspieler</span><span class="hint" id="plCount"></span></summary>
+      <div id="plEdit" class="hide">
+        <div class="row" style="flex-wrap:nowrap"><input id="plEditName" style="flex:1"><button class="sec small" id="plSave">Speichern</button></div>
+        <div class="row" style="margin-top:6px"><button class="sec small" id="plRemove" style="color:var(--bad)">Entfernen</button><button class="sec small" id="plCancel">Abbrechen</button></div>
+      </div>
+      <div class="plgrid" id="playerTable"></div>
+      <p class="hint" style="margin:8px 0 0">Namen antippen zum Umbenennen oder Entfernen.</p>
+    </details>
   </div>
   <div class="card">
     <h2>Dropbox</h2>
@@ -719,7 +730,9 @@ function renderCat(){
 function renderSet(){
   $("#seasonNow").textContent=seasonName()||"noch nicht benannt";
   if(!$("#seasonName").value)$("#seasonName").placeholder="z. B. "+defaultSeason();
-  $("#playerTable").innerHTML=players().map(p=>`<tr><td>${esc(p.name)}</td><td class="n"><button class="sec small" data-ren="${esc(p.id)}">Umbenennen</button> <button class="sec small" data-rm="${esc(p.id)}">Entfernen</button></td></tr>`).join("");
+  const ps=players();$("#plCount").textContent=ps.length;
+  $("#playerTable").innerHTML=ps.map(p=>`<button data-ed="${esc(p.id)}" class="${p.id===editPid?"on":""}">${esc(p.name)}</button>`).join("")||`<span class="hint">Noch keine Mitspieler.</span>`;
+  $("#plEdit").classList.toggle("hide",!editPid);
   $("#appKey").value=appKey();$("#dbxPath").value=ls.get("sk_path","/strafen.json");
   $("#redirUri").textContent=redirectUri();
   const t=ls.get("sk_tok",null);
@@ -731,16 +744,16 @@ $("#addPlayer").onclick=()=>{const n=$("#newPlayer").value.trim();if(!n)return;
   if(players().some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Gibt's schon");
   data.players.push({id:uid(),name:n,ts:Date.now()});$("#newPlayer").value="";save();renderSet()};
 $("#newPlayer").onkeydown=e=>{if(e.key==="Enter")$("#addPlayer").click()};
-let rmArm=null;
-$("#playerTable").onclick=e=>{
-  const rm=e.target.closest("[data-rm]"),ren=e.target.closest("[data-ren]");
-  if(rm){const id=rm.dataset.rm;if(rmArm!==id){rmArm=id;rm.textContent="Sicher?";return}
-    const p=data.players.find(x=>x.id===id);p.deleted=true;p.ts=Date.now();rmArm=null;save();renderSet()}
-  if(ren){const id=ren.dataset.ren,td=ren.closest("tr").firstElementChild,p=data.players.find(x=>x.id===id);
-    td.innerHTML=`<input value="${esc(p.name)}">`;const inp=td.firstChild;inp.focus();
-    const done=()=>{const v=inp.value.trim();if(v&&v!==p.name){p.name=v;p.ts=Date.now();save()}renderSet()};
-    inp.onblur=done;inp.onkeydown=k=>{if(k.key==="Enter")inp.blur()}}
-};
+let editPid=null,rmArm=null;
+$("#playerTable").onclick=e=>{const b=e.target.closest("[data-ed]");if(!b)return;
+  editPid=b.dataset.ed===editPid?null:b.dataset.ed;rmArm=null;$("#plRemove").textContent="Entfernen";
+  const p=data.players.find(x=>x.id===editPid);if(p)$("#plEditName").value=p.name;renderSet();if(p)$("#plEditName").focus()};
+$("#plSave").onclick=()=>{const p=data.players.find(x=>x.id===editPid),v=$("#plEditName").value.trim();
+  if(p&&v&&v!==p.name){p.name=v;p.ts=Date.now();save();toast("Umbenannt")}editPid=null;renderSet()};
+$("#plEditName").onkeydown=k=>{if(k.key==="Enter")$("#plSave").click()};
+$("#plCancel").onclick=()=>{editPid=null;renderSet()};
+$("#plRemove").onclick=()=>{if(!rmArm){rmArm=1;$("#plRemove").textContent="Wirklich entfernen?";return}
+  const p=data.players.find(x=>x.id===editPid);if(p){p.deleted=true;p.ts=Date.now();save();toast(p.name+" entfernt")}rmArm=null;editPid=null;$("#plRemove").textContent="Entfernen";renderSet()};
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $("#csvBtn").onclick=()=>{
   const names=Object.fromEntries(data.players.map(p=>[p.id,p.name]));
