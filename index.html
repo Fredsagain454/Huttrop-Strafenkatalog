@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.13.6">
+<meta name="app-version" content="1.14.0">
 <meta name="theme-color" content="#004f9e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Strafenkasse">
@@ -247,6 +247,11 @@ ol{padding-left:20px}ol li{margin-bottom:6px}
     <label class="switch"><input type="checkbox" id="zinsOn"><span class="sl"></span><span>Verzugszinsen automatisch eintragen</span></label>
     <label class="switch"><input type="checkbox" id="zinsUeb"><span class="sl"></span><span>Auch auf Überträge (alter Stand)</span></label>
     <p class="hint" style="margin-bottom:0">Nach §9: Sobald der Monatsbericht erstellt wird (<b>Bild, PDF, Text oder Teilen</b>), gilt der Stand als bekanntgegeben – ab dann hat jeder 5 Tage Zeit. Ist danach noch etwas offen, trägt die App 15 % auf die <b>gesamte offene Summe</b> ein – jeden Monat erneut, solange nicht gezahlt wird. Aufgerundet auf volle Euro; bereits berechnete Zinsen werden nicht mitverzinst. Gilt für alle Geräte.</p>
+  </div>
+  <div class="card">
+    <h2>Anleitung</h2>
+    <p class="hint" style="margin-top:-4px">Alles zur App: installieren, verbinden, eintragen, bezahlen, Berichte und Zinsen. Immer auf dem Stand der aktuellen Version.</p>
+    <a class="pri" href="anleitung.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;min-height:44px">Anleitung öffnen</a>
   </div>
   <div class="card">
     <h2>Dropbox</h2>
@@ -1112,6 +1117,7 @@ $("#zinsUeb").onchange=()=>{setMeta({zinsUeb:$("#zinsUeb").checked});save();rend
 /* ---------- Version & Updates ---------- */
 const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
 const CHANGELOG=[
+ ["1.14.0","29.11.2026",["Anleitung direkt in der App: Optionen → Anleitung","Funktioniert auch offline"]],
  ["1.13.6","29.11.2026",["Verspätung: 3 € je 5 Min. beim Spiel, 2 € je 5 Min. beim Training"]],
  ["1.13.5","29.11.2026",["Katalog mit Word-Fassung abgeglichen: Hinweis zum Spielgeld korrigiert"]],
  ["1.13.4","29.11.2026",["Optionen: Verzugszinsen unter Mitspieler"]],

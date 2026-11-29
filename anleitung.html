@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#004f9e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Strafenkasse – Anleitung</title>
+<style>
+/* Eine Datei für beides: Seite in der App und PDF (Druckansicht, Handyformat) */
+:root{--blue:#004f9e;--yel:#fdeb00;--or:#f08a00;--ink:#1a2230;--mute:#5d6878;--line:#d9dee6;--soft:#f2f5f9;--bg:#f3f5f9;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--ink:#e8edf4;--mute:#97a3b6;--line:#2a3648;--soft:#1d2838;--bg:#0d1420;--card:#172131}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Liberation Sans",Arial,sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+header{background:var(--blue);color:#fff;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:3}
+header img{height:40px;border-radius:7px}
+header h1{font-size:19px;margin:0;flex:1}
+header a{color:#fff;text-decoration:none;border:1px solid #ffffff66;border-radius:20px;padding:6px 12px;font-size:14px;white-space:nowrap}
+main{max-width:680px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+.toc{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.toc a{flex:none;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 12px;font-size:14px;color:var(--ink);text-decoration:none}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;scroll-margin-top:80px}
+h2{font-size:19px;color:var(--blue);margin:0 0 8px;padding-bottom:4px;border-bottom:3px solid var(--yel)}
+@media(prefers-color-scheme:dark){h2{color:#7fb3ff}}
+h3{font-size:16px;margin:14px 0 4px}
+p{margin:0 0 8px}
+ol,ul{margin:0 0 8px;padding-left:20px}
+li{margin-bottom:4px}
+.shots{display:flex;gap:10px;justify-content:center;margin:10px 0}
+.shots figure{margin:0;width:46%;max-width:220px;text-align:center}
+.shots.one figure{width:56%;max-width:240px}
+.shots img{width:100%;border:1px solid var(--line);border-radius:10px;display:block}
+figcaption{font-size:12px;color:var(--mute);margin-top:3px}
+.tip{background:var(--soft);border-left:4px solid var(--blue);border-radius:6px;padding:8px 12px;margin:8px 0}
+.warn{background:#fff6e5;color:#3b2a00;border-left:4px solid var(--or);border-radius:6px;padding:8px 12px;margin:8px 0}
+.box{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
+.box h3{margin-top:0}
+.k{display:inline-block;border:1px solid var(--line);background:var(--soft);border-radius:6px;padding:0 5px;font-weight:700;font-size:.9em;white-space:nowrap}
+code{font-family:"Liberation Mono",Menlo,monospace;font-size:.88em;background:var(--soft);padding:1px 4px;border-radius:4px}
+.cover{display:none}
+.foot{font-size:12px;color:var(--mute);text-align:center;margin:8px 0 0}
+
+/* ---------- PDF / Druck: schmales Handyformat, ein Kapitel pro Seite ---------- */
+@page{size:100mm 178mm;margin:7mm 7mm 9mm}
+@media print{
+  :root{--ink:#1a2230;--mute:#5d6878;--line:#d9dee6;--soft:#f2f5f9;--bg:#fff;--card:#fff}
+  body{font-size:9pt;line-height:1.38;background:#fff;padding:0;font-family:"Liberation Sans",Arial,sans-serif}
+  p,ul,ol{margin-bottom:5px}li{margin-bottom:2px}.tip,.warn,.box{padding:5px 8px;margin:5px 0}
+  header,.toc,.noprint{display:none!important}
+  main{max-width:none;padding:0}
+  .cover{display:flex;flex-direction:column;justify-content:center;gap:10px;height:160mm;break-after:page}
+  .cover .band{background:var(--yel);border-radius:12px;padding:16px;text-align:center}
+  .cover img{width:62mm}.cover h1{font-size:22pt;color:var(--blue);margin:8px 0 0}
+  .cover p{color:var(--mute);text-align:center}
+  section{border:0;padding:0;margin:0;break-before:page;border-radius:0}
+  section.flow{break-before:auto;margin-top:12px}
+  h2{font-size:13pt;color:var(--blue)}h3{font-size:10pt;margin:8px 0 3px}
+  .shots{margin:5px 0}.shots figure{width:31mm}.shots.one figure{width:30mm}
+  figcaption{font-size:7.5pt}
+  .tip,.warn,.box,.shots{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""><h1>Anleitung</h1><a href="./" class="noprint">‹ Zur App</a></header>
+<main>
+
+<div class="cover">
+  <div class="band"><img src="logo.png" alt=""><h1>Strafenkasse</h1><div style="font-weight:700">Anleitung für die Mannschaft</div></div>
+  <p>Strafen aus dem „Kleinen Strafenführer“ direkt auf dem Handy eintragen – pro Spieler, nach Kategorie, für alle mit demselben Stand.</p>
+</div>
+
+<nav class="toc">
+  <a href="#install">Installieren</a><a href="#verbinden">Verbinden</a><a href="#eintragen">Eintragen</a><a href="#bezahlen">Bezahlen</a><a href="#guthaben">Guthaben</a><a href="#berichte">Berichte</a><a href="#zinsen">Zinsen</a><a href="#optionen">Optionen</a><a href="#saison">Saison</a><a href="#fragen">Fragen</a>
+</nav>
+
+<section id="install">
+  <h2>1. App installieren</h2>
+  <p>Kein App Store nötig: Du legst die Web-App auf den Home-Bildschirm. Danach startet sie mit eigenem Icon (gelbe W!N-Hand) und läuft auch ohne Netz.</p>
+  <div class="box">
+    <h3>iPhone (Safari)</h3>
+    <ol><li>Den App-Link vom Kassenwart in <b>Safari</b> öffnen.</li><li><b>Teilen-Symbol</b> antippen (Quadrat mit Pfeil).</li><li><b>„Zum Home-Bildschirm“</b> → <b>„Hinzufügen“</b>.</li></ol>
+  </div>
+  <div class="box">
+    <h3>Android (Chrome)</h3>
+    <ol><li>Den App-Link in <b>Chrome</b> öffnen.</li><li>Menü <span class="k">⋮</span> → <b>„App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b>.</li></ol>
+  </div>
+  <p>Ab jetzt die App immer über das Icon starten.</p>
+</section>
+
+<section id="verbinden">
+  <h2>2. Mit der Kasse verbinden</h2>
+  <p>Alle Geräte teilen sich einen Stand. Dafür brauchst du <b>keinen eigenen Zugang</b>, nur den <b>Einladungslink</b> vom Kassenwart.</p>
+  <div class="box"><h3>Android</h3><p style="margin:0">Einladungslink antippen oder QR-Code scannen – fertig.</p></div>
+  <div class="box">
+    <h3>iPhone</h3>
+    <ol><li>Einladungslink <b>kopieren</b> (gedrückt halten → „Kopieren“).</li><li>App über das Icon öffnen → <b>Optionen</b>.</li><li>Bei <b>„Einladungslink einfügen“</b> einsetzen → <b>Verbinden</b>.</li></ol>
+  </div>
+  <p>Oben rechts steht danach <b>„Synchron“</b>.</p>
+  <div class="warn">Den Einladungslink <b>nicht weitergeben</b> – wer ihn hat, kann Strafen eintragen und löschen.</div>
+</section>
+
+<section id="eintragen">
+  <h2>3. Strafe eintragen</h2>
+  <p>Reiter <b>Erfassen</b> (unten links):</p>
+  <ol>
+    <li><b>Welche Strafe?</b> Kategorie wählen oder suchen, Strafe antippen. <b>Phrase</b> und <b>Phrase Deluxe</b> gibt es oben als Schnellzugriff.</li>
+    <li><b>Wer bekommt sie?</b> Einen oder mehrere Namen antippen (blau = ausgewählt). <span class="k">Alle</span> wählt die ganze Mannschaft.</li>
+    <li>Unten auf <b>Eintragen</b> tippen.</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="anleitung/erfassen1.jpg" alt=""><figcaption>1. Strafe antippen</figcaption></figure>
+    <figure><img src="anleitung/erfassen2.jpg" alt=""><figcaption>2. Spieler wählen</figcaption></figure>
+  </div>
+  <p>Jeder Ausgewählte bekommt den vollen Betrag. Falsch gewählt? <span class="k">Andere Strafe wählen</span>.</p>
+  <div class="tip">Bei manchen Strafen fragt die App nach der <b>Anzahl</b> und rechnet selbst: Verspätung <b>Spiel 3 €</b> bzw. <b>Training 2 €</b> je angefangene 5 Min., Bier zu warm je °C, Tordifferenz usw. Betrag, Datum und Notiz lassen sich unter <b>Details</b> ändern.</div>
+</section>
+
+<section id="bezahlen">
+  <h2>4. Übersicht und Bezahlen</h2>
+  <p>Reiter <b>Übersicht</b>: alle Spieler nach offenem Betrag. Spieler antippen zeigt seine Strafen nach Kategorie.</p>
+  <div class="shots">
+    <figure><img src="anleitung/uebersicht.jpg" alt=""><figcaption>Übersicht</figcaption></figure>
+    <figure><img src="anleitung/spieler.jpg" alt=""><figcaption>Ein Spieler</figcaption></figure>
+  </div>
+  <ul>
+    <li><b>Einzeln:</b> <span class="k">bezahlt</span> beim Eintrag.</li>
+    <li><b>Alles:</b> <span class="k">Alles bezahlt</span> und bestätigen.</li>
+    <li><b>Teilzahlung:</b> Betrag eingeben → <span class="k">Verbuchen</span>. Wird mit den ältesten Strafen verrechnet.</li>
+    <li><b>Falscher Eintrag:</b> <span class="k">✕</span> → „Sicher?“.</li>
+  </ul>
+  <div class="tip">Zahlt jemand mehr als offen ist, fragt die App: <b>Guthaben oder Spende?</b></div>
+</section>
+
+<section id="guthaben">
+  <h2>5. Guthaben und Spenden</h2>
+  <p>Für <b>Auslagen</b>, z. B. wenn der Bierwart Bier für die Mannschaft kauft.</p>
+  <ol>
+    <li>Übersicht → Spieler antippen → Karte <b>„Auslage erfassen“</b>.</li>
+    <li>Betrag und Zweck eingeben → <span class="k">Auslage eintragen</span>.</li>
+    <li>Die App fragt: <b>Als Guthaben</b> oder <b>Als Spende</b>?</li>
+  </ol>
+  <div class="shots">
+    <figure><img src="anleitung/guthaben1.jpg" alt=""><figcaption>Guthaben oder Spende?</figcaption></figure>
+    <figure><img src="anleitung/guthaben2.jpg" alt=""><figcaption>Guthaben beim Spieler</figcaption></figure>
+  </div>
+  <ul>
+    <li><span class="k">Mit Strafen verrechnen</span> – Guthaben begleicht offene Strafen.</li>
+    <li><span class="k">Ausgezahlt</span> – die Kasse hat das Geld zurückgegeben (zweimal tippen).</li>
+  </ul>
+  <p>Eine <b>Spende</b> geht an die Kasse, ohne Anspruch. Guthaben wird in eine neue Saison übernommen.</p>
+</section>
+
+<section id="berichte">
+  <h2>6. Berichte</h2>
+  <p>Oben umschalten zwischen <b>Monatsbericht</b> und <b>Top 3</b>.</p>
+  <div class="shots">
+    <figure><img src="anleitung/bericht.jpg" alt=""><figcaption>Monatsbericht</figcaption></figure>
+    <figure><img src="anleitung/top3.jpg" alt=""><figcaption>Top 3</figcaption></figure>
+  </div>
+  <h3>Monatsbericht</h3>
+  <p>Neue Strafen, Eingezahltes und Offenes pro Spieler. Teilen geht so:</p>
+  <ul>
+    <li><span class="k">Als Bild</span> – wird in WhatsApp direkt im Chat angezeigt (ohne Summen).</li>
+    <li><span class="k">PDF erstellen</span>, <span class="k">Teilen</span> (Text) oder <span class="k">CSV</span> für Excel.</li>
+  </ul>
+  <div class="tip">Bild, PDF, Text oder Teilen gilt als <b>Bekanntgabe</b> des Monats – ab dann läuft die 5-Tage-Frist (§9). Der Bericht zeigt „Zahlungsfrist bis …“.</div>
+  <h3>Top 3</h3>
+  <p>Wer welche Strafe am häufigsten hat. Oben <b>Phrasen</b>, <b>Föhn</b>, <b>Bierfrevel</b> und der <b>Strafenkönig</b>, dann alle weiteren.</p>
+</section>
+
+<section id="zinsen">
+  <h2>7. Verzugszinsen</h2>
+  <p>Optionen → <b>Verzugszinsen</b> → Schalter <b>„automatisch eintragen“</b>.</p>
+  <div class="shots one"><figure><img src="anleitung/zinsen.jpg" alt=""><figcaption>Schalter in den Optionen</figcaption></figure></div>
+  <ol>
+    <li>Der Monatsbericht wird erstellt → <b>Bekanntgabe</b>.</li>
+    <li>Jeder hat <b>5 Tage</b> Zeit zu zahlen.</li>
+    <li>Ist danach noch etwas offen, trägt die App <b>15 % auf die gesamte offene Summe</b> ein – jeden Monat erneut, solange nicht gezahlt wird.</li>
+  </ol>
+  <ul>
+    <li>Aufgerundet auf volle Euro, mindestens 1 €.</li>
+    <li>Zinsen werden nicht mitverzinst.</li>
+    <li><b>„Auch auf Überträge“</b> bezieht den alten Stand mit ein (standardmäßig aus).</li>
+    <li>Einen Zinsposten löschen (z. B. vom Ältestenrat erlassen) – er kommt nicht wieder.</li>
+  </ul>
+</section>
+
+<section id="optionen">
+  <h2>8. Optionen</h2>
+  <div class="shots one"><figure><img src="anleitung/optionen.jpg" alt=""><figcaption>Optionen</figcaption></figure></div>
+  <ul>
+    <li><b>Über die App:</b> Version, Update-Suche, „Was ist neu?“. Neue Version → oben <b>oranger Balken</b> → <span class="k">Aktualisieren</span>.</li>
+    <li><b>Mitspieler:</b> Name → <span class="k">Hinzufügen</span>. Zum Ändern aufklappen, Namen antippen → <span class="k">Speichern</span> oder <span class="k">Entfernen</span>.</li>
+    <li><b>Verzugszinsen</b> (Kapitel 7) und <b>Anleitung</b>.</li>
+    <li><b>Dropbox:</b> Einladungslink einfügen (Kapitel 2).</li>
+    <li><b>Alten Stand importieren:</b> <code>Name; bezahlt; offen</code> je Zeile.</li>
+    <li><b>Daten:</b> <span class="k">CSV exportieren</span> oder <span class="k">Backup (JSON)</span>.</li>
+  </ul>
+  <h3>Anzeige oben rechts</h3>
+  <ul>
+    <li><b>Synchron</b> – alles abgeglichen.</li>
+    <li><b>Offline</b> – kein Netz oder nicht verbunden. Eintragen geht trotzdem.</li>
+    <li><b>Neu anmelden / Sync-Fehler</b> – Einladungslink neu einfügen.</li>
+  </ul>
+</section>
+
+<section id="saison">
+  <h2>9. Saison und Löschen</h2>
+  <div class="box">
+    <h3>Neue Saison starten</h3>
+    <ol><li>Optionen → <b>Saison</b> → Namen eingeben, z. B. <i>2026/27</i>.</li><li><span class="k">Neue Saison starten</span> und nochmal tippen zum Bestätigen.</li></ol>
+    <p style="margin:0">Mitspieler bleiben, alle alten Strafen werden abgeschlossen. Mit Haken bei <b>„Offene Beträge übernehmen“</b> bekommt jeder Schuldner einen Posten „Übertrag“.</p>
+  </div>
+  <div class="box" style="border-color:#c4321f">
+    <h3 style="color:#c4321f">Alle Daten löschen</h3>
+    <p style="margin:0"><b>LÖSCHEN</b> eintippen → roter Button. Entfernt alle Mitspieler und Strafen – auf allen Geräten.</p>
+  </div>
+  <div class="tip">Vor beidem speichert die App automatisch ein <b>Backup</b> – auf dem Gerät und in der Dropbox unter <code>/archiv</code>.</div>
+</section>
+
+<section id="fragen">
+  <h2>10. Häufige Fragen</h2>
+  <h3>Zwei tragen gleichzeitig ein?</h3><p>Kein Problem – beide Einträge werden zusammengeführt.</p>
+  <h3>Kein Netz in der Halle?</h3><p>Einfach eintragen. Abgeglichen wird automatisch, sobald wieder Netz da ist.</p>
+  <h3>Ein Spieler fehlt?</h3><p>Optionen → Mitspieler → Name eintippen → Hinzufügen.</p>
+  <h3>Wo steht der Strafenkatalog?</h3><p>Im Reiter <b>Katalog</b>. Den Papier-Katalog trotzdem dabeihaben – sonst 2 € (§7).</p>
+  <h3>Oben steht „Offline“, obwohl Netz da ist?</h3><p>Das Gerät ist noch nicht verbunden – Einladungslink einfügen (Kapitel 2).</p>
+  <h3>Oben ist ein oranger Balken?</h3><p>Eine neue Version ist da. <span class="k">Aktualisieren</span> tippen – die Daten bleiben erhalten.</p>
+  <h3>Altes Icon auf dem Home-Bildschirm?</h3><p>Verknüpfung löschen, Seite neu laden, wieder hinzufügen. iPhone: danach den Einladungslink erneut einfügen.</p>
+  <p class="foot">Strafenkasse Winfried Huttrop · Anleitung zu Version 1.14.0</p>
+</section>
+
+</main>
+</body>
+</html>

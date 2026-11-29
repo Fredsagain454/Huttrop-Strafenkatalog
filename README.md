@@ -51,10 +51,13 @@ Die App zählt Versionen im Format **X.Y.Z**:
 Die aktuelle Version steht in der App unter **Optionen → Über die App**, dort auch „Was ist neu?“.
 Ist eine neuere Version online, erscheint oben ein oranger Balken **„Aktualisieren“**.
 
-Bei einer neuen Version anpassen: `<meta name="app-version">` und `CHANGELOG` in `index.html` sowie `CACHE` in `sw.js`.
+Bei einer neuen Version anpassen: `<meta name="app-version">` und `CHANGELOG` in `index.html`, `CACHE` in `sw.js` und – wenn sich die Bedienung ändert – `anleitung.html`.
+
+Die Anleitung (`anleitung.html`) ist gleichzeitig die Vorlage für das PDF: Druckansicht im Handyformat, ein Kapitel pro Seite.
 
 | Version | Neu |
 |---|---|
+| 1.14.0 | Anleitung als Seite in der App |
 | 1.13.6 | Verspätung Spiel 3 € / Training 2 € je 5 Min. |
 | 1.13.5 | Spielgeld-Hinweis korrigiert |
 | 1.13.4 | Verzugszinsen unter Mitspieler |
